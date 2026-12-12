@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Scripts SQL locales (no subir al repositorio)
+documentacion/sql/
+*.sql

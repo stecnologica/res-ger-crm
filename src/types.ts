@@ -1,6 +1,6 @@
 import { LucideIcon } from 'lucide-react';
 
-export type Screen = 'Dashboard' | 'Clients' | 'Products' | 'NewSale' | 'SalesHistory' | 'CreateClient' | 'CreateProduct' | 'EditProduct' | 'Settings' | 'UserManagement';
+export type Screen = 'Dashboard' | 'Clients' | 'Products' | 'NewSale' | 'SalesHistory' | 'CreateClient' | 'CreateProduct' | 'EditProduct' | 'Settings' | 'UserManagement' | 'BulkUpload';
 
 export interface NavItem {
   label: string;

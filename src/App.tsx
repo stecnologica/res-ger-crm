@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Package, Building2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Sidebar } from './components/Sidebar';
+import { BottomNav } from './components/BottomNav';
 import { TopBar } from './components/TopBar';
 import { Dashboard } from './components/Dashboard';
 import { Clients } from './components/Clients';
@@ -17,12 +18,15 @@ import { EditProduct } from './components/EditProduct';
 import { Settings } from './components/Settings';
 import { NewSale } from './components/NewSale';
 import { UserManagement } from './components/UserManagement';
+import { BulkUpload } from './components/BulkUpload';
 import { SalesHistory } from './components/SalesHistory';
 import { Auth } from './components/Auth';
 import { ResetPassword } from './components/ResetPassword';
 import { Screen } from './types';
 import { supabase } from './lib/supabase';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
+import { useInactivityLogout } from './lib/inactivity';
+import { isIdleExpired } from './lib/idleClock';
 import { Session } from '@supabase/supabase-js';
 import { CompanyProvider, useCompany } from './context/CompanyContext';
 import { INDUSTRIES, INITIAL_PRODUCTS_BY_INDUSTRY } from './lib/initialData';
@@ -55,7 +59,15 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  if (loading) {
+  const handleIdleExpired = useCallback(() => {
+    setSession(null);
+    setIsRecovering(false);
+  }, []);
+  const hasSession = Boolean(session) && !isRecovering;
+  const { secondsLeft, stay } = useInactivityLogout(loading ? null : hasSession, handleIdleExpired);
+
+  // Con el plazo ya vencido no se pintan datos mientras se cierra la sesión
+  if (loading || (hasSession && isIdleExpired())) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">
         <div className="w-8 h-8 border-4 border-brand-primary border-t-transparent rounded-full animate-spin" />
@@ -68,16 +80,34 @@ export default function App() {
   }
 
   return (
-    <CompanyProvider user={session?.user || null}>
-      <AppContent session={session} />
-    </CompanyProvider>
+    <>
+      <CompanyProvider user={session?.user || null}>
+        <AppContent session={session} />
+      </CompanyProvider>
+
+      {secondsLeft !== null && (
+        <div role="alertdialog" aria-live="assertive" className="fixed inset-0 z-[100] flex items-center justify-center bg-brand-navy/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-xl p-6 text-center bg-white shadow-xl">
+            <h2 className="text-lg font-bold text-brand-navy font-display mb-2">¿Sigues ahí?</h2>
+            <p className="text-sm text-outline mb-6">
+              Por inactividad tu sesión se cerrará en <strong>{secondsLeft}</strong> s.
+            </p>
+            <button
+              onClick={stay}
+              className="w-full bg-gradient-to-r from-brand-primary to-brand-tertiary text-white py-3 rounded-md font-medium text-sm hover:opacity-90 transition-all"
+            >
+              Seguir conectado
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
 function AppContent({ session }: { session: Session | null }) {
   const [screen, setScreen] = useState<Screen>('Dashboard');
   const [prevScreen, setPrevScreen] = useState<Screen | null>(null);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [settingsActiveTab, setSettingsActiveTab] = useState<'profile' | 'taxes' | 'support' | 'database'>('profile');
   const { activeCompany, memberships, loading: companyLoading, setActiveCompany, activeMembership } = useCompany();
@@ -91,7 +121,6 @@ function AppContent({ session }: { session: Session | null }) {
   const navigate = (newScreen: Screen, initialTab?: 'profile' | 'taxes' | 'support' | 'database') => {
     setPrevScreen(screen);
     setScreen(newScreen);
-    setIsSidebarOpen(false);
     if (newScreen === 'Settings' && initialTab) {
       setSettingsActiveTab(initialTab);
     }
@@ -101,23 +130,12 @@ function AppContent({ session }: { session: Session | null }) {
     if (!newCompanyName || !session?.user) return;
     setCreating(true);
     try {
-      const { data: companyData, error: companyError } = await supabase
-        .from('companies')
-        .insert([{ nombre: newCompanyName }])
-        .select()
-        .single();
+      // La base crea la empresa y la membresía de administrador en una sola operación
+      const { data: companyData, error: companyError } = await supabase.rpc('create_company', {
+        p_nombre: newCompanyName,
+      });
 
       if (companyError) throw companyError;
-
-      const { error: memberError } = await supabase
-        .from('company_members')
-        .insert([{
-          company_id: companyData.id,
-          user_id: session.user.id,
-          role: 'admin'
-        }]);
-
-      if (memberError) throw memberError;
 
       if (loadDemoProducts) {
         const productsToInsert = INITIAL_PRODUCTS_BY_INDUSTRY[selectedIndustry].map(p => ({
@@ -265,13 +283,16 @@ function AppContent({ session }: { session: Session | null }) {
       case 'Products':
         return <Products 
           key="Products" 
-          onAddProduct={() => navigate('CreateProduct')} 
+          onAddProduct={() => navigate('CreateProduct')}
+          onBulkUpload={() => navigate('BulkUpload')}
           onEditProduct={(prod) => {
             setEditingProduct(prod);
             navigate('EditProduct');
           }}
           user={session.user} 
         />;
+      case 'BulkUpload':
+        return <BulkUpload key="BulkUpload" onBack={() => navigate('Products')} />;
       case 'CreateProduct':
         return <CreateProduct key="CreateProduct" onCancel={() => navigate('Products')} onSave={() => navigate('Products')} user={session.user} />;
       case 'EditProduct':
@@ -331,15 +352,12 @@ function AppContent({ session }: { session: Session | null }) {
     <div className="min-h-screen flex text-on-surface bg-surface">
       <Sidebar 
         currentScreen={screen} 
-        onNavigate={navigate} 
-        isOpen={isSidebarOpen} 
-        onClose={() => setIsSidebarOpen(false)} 
+        onNavigate={navigate}
         user={session.user}
       />
       
       <div className="flex-1 flex flex-col min-w-0 lg:pl-64 transition-[padding] duration-300">
-        <TopBar 
-          onMenuClick={() => setIsSidebarOpen(true)} 
+        <TopBar
           onNavigate={navigate}
           user={session.user}
         />
@@ -354,10 +372,14 @@ function AppContent({ session }: { session: Session | null }) {
               className="absolute inset-0 w-full min-h-full"
             >
               {renderScreen()}
+              {/* Espacio para que el menú inferior no tape el final de la pantalla */}
+              <div aria-hidden className="h-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden" />
             </motion.div>
           </AnimatePresence>
         </main>
       </div>
+
+      <BottomNav currentScreen={screen} onNavigate={navigate} />
     </div>
   );
 }

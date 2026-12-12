@@ -1,0 +1,11 @@
+PROVEEDOR FICTICIO S.A.S. (datos de ejemplo)
+Factura de prueba FE-0001
+
+Código;Descripción;Cant.;Valor Unitario;Valor Total
+REF-01;Producto Prueba 1;10;2.500;25.000
+REF-02;Producto Prueba 2;5;3.000;15.000
+REF-03;Producto Prueba 3 grande;4;3.200;12.800
+REF-04;Arroz 500g;24;1.800;43.200
+REF-05;Aceite 1000ml;12;7.500;90.000
+REF-06;Gaseosa 1.5L (pet);6;3.900;23.400
+;;;Total;209.400
