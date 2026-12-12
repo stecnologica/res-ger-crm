@@ -503,7 +503,7 @@ export const SalesHistory: React.FC<SalesHistoryProps> = () => {
 
   return (
     <>
-    <div className="p-8 max-w-[1440px] mx-auto mt-16">
+    <div className="p-8 max-w-[1440px] mx-auto">
       <header className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h2 className="text-3xl font-black text-[#091426] tracking-tight">Historial de Ventas</h2>

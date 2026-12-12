@@ -4,15 +4,17 @@ import { supabase } from '../lib/supabase';
 import { Product } from '../types';
 import { useCompany } from '../context/CompanyContext';
 import { formatCOP } from '../lib/formatCurrency';
+import { filterProductName, isValidProductName, VALIDATION_MESSAGES } from '../lib/validation';
 
 interface ProductsProps {
   onAddProduct?: () => void;
   onEditProduct?: (product: Product) => void;
+  onBulkUpload?: () => void;
   user: User;
 }
 
-export const Products: React.FC<ProductsProps> = ({ user }) => {
-  const { activeCompany } = useCompany();
+export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
+  const { activeCompany, activeMembership } = useCompany();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -118,6 +120,11 @@ export const Products: React.FC<ProductsProps> = ({ user }) => {
       alert("Por favor complete todos los campos obligatorios.");
       return;
     }
+    // Solo se exige a nombres nuevos o modificados, para no bloquear productos antiguos.
+    if (name !== editingProduct?.nombre && !isValidProductName(name)) {
+      alert(VALIDATION_MESSAGES.productName);
+      return;
+    }
     if (!activeCompany) return;
 
     setIsSubmitting(true);
@@ -175,7 +182,10 @@ export const Products: React.FC<ProductsProps> = ({ user }) => {
         .eq('company_id', activeCompany.id);
 
       if (error) {
-        alert('Error al eliminar producto: ' + error.message);
+        // 23503: el producto aparece en ventas o en un cargue masivo
+        alert(error.code === '23503'
+          ? `No se puede eliminar "${productName}" porque ya tiene ventas u otros registros asociados. Si ya no lo vendes, deja su stock en 0.`
+          : 'Error al eliminar producto: ' + error.message);
       } else {
         setProducts(products.filter(p => p.id !== productId));
       }
@@ -205,11 +215,11 @@ export const Products: React.FC<ProductsProps> = ({ user }) => {
   };
 
   if (loading) {
-    return <div className="p-10 text-center text-[#434656] mt-16">Cargando inventario...</div>;
+    return <div className="p-10 text-center text-[#434656]">Cargando inventario...</div>;
   }
 
   return (
-    <div className="p-8 max-w-[1440px] mx-auto mt-16 bg-[#f8f9fc] min-h-screen">
+    <div className="p-8 max-w-[1440px] mx-auto bg-[#f8f9fc] min-h-screen">
       <div className="space-y-6">
         
         {/* Title block */}
@@ -218,13 +228,24 @@ export const Products: React.FC<ProductsProps> = ({ user }) => {
             <h1 className="font-display text-2xl font-black text-[#191b25] tracking-tight">Gestión de Inventario</h1>
             <p className="text-xs text-[#434656] mt-0.5">Controla existencias, precios de venta, costos y alertas críticas de reposición.</p>
           </div>
-          <button
-            onClick={handleOpenAdd}
-            className="bg-[#003ec7] hover:bg-[#0052ff] text-white px-4 py-2.5 rounded-lg font-display text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-sm">add_box</span>
-            Agregar Producto
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {activeMembership?.role === 'admin' && (
+              <button
+                onClick={onBulkUpload}
+                className="bg-white border border-[#003ec7] text-[#003ec7] hover:bg-[#003ec7]/5 px-4 py-2.5 rounded-lg font-display text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-sm">upload_file</span>
+                Cargar factura
+              </button>
+            )}
+            <button
+              onClick={handleOpenAdd}
+              className="bg-[#003ec7] hover:bg-[#0052ff] text-white px-4 py-2.5 rounded-lg font-display text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">add_box</span>
+              Agregar Producto
+            </button>
+          </div>
         </div>
 
         {/* Search & Filters */}
@@ -403,7 +424,7 @@ export const Products: React.FC<ProductsProps> = ({ user }) => {
                       type="text"
                       required
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => setName(filterProductName(e.target.value))}
                       placeholder="ej. Muffin de Nuez y Chocolate"
                       className="w-full bg-[#fbf8ff] border border-[#c3c5d9]/50 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-[#003ec7]"
                     />

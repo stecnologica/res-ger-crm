@@ -138,7 +138,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onNavigate, isAdmin, a
   const displayFullName = `${firstName} ${lastName}`.trim() || 'Admin RESGER';
 
   return (
-    <div className="p-8 max-w-[1200px] mx-auto mt-16 pb-20">
+    <div className="p-8 max-w-[1200px] mx-auto pb-20">
       <header className="mb-10 flex justify-between items-center">
         <div>
           <h2 className="text-3xl font-black text-[#091426] tracking-tight">Configuración</h2>

@@ -101,7 +101,7 @@ export const EditProduct: React.FC<EditProductProps> = ({ product, onCancel, onS
   };
 
   return (
-    <div className="p-8 max-w-[800px] mx-auto mt-16 pb-20">
+    <div className="p-8 max-w-[800px] mx-auto pb-20">
       <header className="mb-8">
         <button 
           onClick={onCancel}

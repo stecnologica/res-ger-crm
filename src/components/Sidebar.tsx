@@ -6,7 +6,6 @@ import {
   Package, 
   History, 
   Settings,
-  X,
   LogOut,
   ShieldCheck,
   Plus,
@@ -16,13 +15,11 @@ import { useCompany } from '../context/CompanyContext';
 import { Screen, NavItem } from '../types';
 import { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import logoImg from '../assets/logo.png';
+import logoImg from '../assets/logo-dark.png';
 
 interface SidebarProps {
   currentScreen: Screen;
   onNavigate: (screen: Screen, initialTab?: 'profile' | 'taxes' | 'support') => void;
-  isOpen: boolean;
-  onClose: () => void;
   user: SupabaseUser;
 }
 
@@ -33,7 +30,7 @@ const navItems: NavItem[] = [
   { label: 'Historial', icon: History, screen: 'SalesHistory' },
 ];
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, isOpen, onClose, user }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, user }) => {
   const { activeCompany, activeMembership } = useCompany();
   const isAdmin = activeMembership?.role === 'admin';
 
@@ -43,27 +40,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, isO
 
   return (
     <>
-      {/* Mobile Backdrop */}
-      {isOpen && (
-        <div 
-          className="fixed inset-0 bg-brand-navy/60 backdrop-blur-sm z-40 lg:hidden"
-          onClick={onClose}
-        />
-      )}
+      {/* Solo computador (lg). En celular y tablet el menú es BottomNav */}
+      <aside className="hidden lg:flex fixed left-0 top-0 h-screen w-64 bg-brand-navy z-50 flex-col py-6 px-4">
 
-      <aside className={`fixed left-0 top-0 h-screen w-64 bg-brand-navy z-50 flex flex-col py-6 px-4 transition-transform duration-300 ease-in-out lg:translate-x-0 ${
-        isOpen ? 'translate-x-0' : '-translate-x-full'
-      }`}>
-        
-        {/* Logo & Close */}
+        {/* Logo */}
         <div className="mb-6 flex flex-col px-1">
           <div className="flex items-center justify-between mb-6">
             <img src={logoImg} alt="RESGER CRM" className="h-16 object-contain drop-shadow-lg" />
-            <button onClick={onClose} className="lg:hidden p-2 text-white/40 hover:text-white/80 rounded-md transition-colors">
-              <X className="w-4 h-4" />
-            </button>
           </div>
-          
+
           {/* Company Badge */}
           <div className="bg-white/8 border border-white/15 px-4 py-3.5 rounded-lg">
             <p className="text-[11px] text-white/50 font-mono uppercase tracking-widest mb-2">Empresa Activa</p>

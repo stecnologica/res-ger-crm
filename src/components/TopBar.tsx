@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Bell, HelpCircle, Menu, User, Settings as SettingsIcon, LogOut, ChevronDown, ChevronRight, Package, Loader2 } from 'lucide-react';
+import { Search, Bell, HelpCircle, User, Settings as SettingsIcon, LogOut, ChevronDown, ChevronRight, Package, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
@@ -8,12 +8,11 @@ import { formatCOP } from '../lib/formatCurrency';
 import { Building } from 'lucide-react';
 
 interface TopBarProps {
-  onMenuClick: () => void;
   onNavigate: (screen: any, initialTab?: 'profile' | 'taxes' | 'support') => void;
   user: SupabaseUser;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, onNavigate, user }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onNavigate, user }) => {
     const { activeCompany, memberships, setActiveCompany } = useCompany();
     const [isProfileOpen, setIsProfileOpen] = React.useState(false);
 
@@ -98,13 +97,6 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, onNavigate, user })
     return (
     <header className="fixed top-0 right-0 left-0 lg:left-64 h-16 z-30 bg-white/80 backdrop-blur-md border-b border-[#e4e2e3] shadow-sm flex items-center justify-between px-4 lg:px-8">
       <div className="flex items-center gap-4 flex-1">
-        <button 
-          onClick={onMenuClick}
-          className="lg:hidden p-2 -ml-2 text-slate-600 hover:bg-slate-50 rounded-lg transition-colors"
-        >
-          <Menu className="w-6 h-6" />
-        </button>
-        
         {/* Company Selector/Info */}
         <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-100 rounded-lg overflow-hidden max-w-[200px] truncate sm:max-w-none">
           <Building className="w-4 h-4 text-indigo-600 shrink-0" />

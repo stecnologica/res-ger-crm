@@ -146,29 +146,33 @@ export const UserManagement: React.FC<UserManagementProps> = ({ session }) => {
 
   const handleSearchUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchEmail) return;
+    if (!searchEmail || !activeCompany) return;
     setSearching(true);
     setError(null);
     setSearchResult(null);
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('email', searchEmail.toLowerCase().trim())
-      .single();
+    const email = searchEmail.toLowerCase().trim();
+    // Solo un administrador puede buscar, y únicamente por el correo exacto
+    const { data, error } = await supabase.rpc('find_profile_by_email', {
+      p_company_id: activeCompany.id,
+      p_email: email,
+    });
+    const found = data?.[0];
 
     if (error) {
-      setSearchResult({ email: searchEmail.toLowerCase().trim(), isNew: true });
+      setError('No se pudo buscar el usuario. Intenta de nuevo.');
+    } else if (!found) {
+      setSearchResult({ email, isNew: true });
     } else {
-      const isAlreadyMember = members.some((m) => m.user_id === data.id);
-      const isAlreadyInvited = invitations.some((i) => i.email === data.email);
+      const isAlreadyMember = members.some((m) => m.user_id === found.id);
+      const isAlreadyInvited = invitations.some((i) => i.email === found.email);
 
       if (isAlreadyMember) {
         setError('Este usuario ya es miembro de tu empresa.');
       } else if (isAlreadyInvited) {
         setError('Este usuario ya tiene una invitación pendiente.');
       } else {
-        setSearchResult(data);
+        setSearchResult(found);
       }
     }
     setSearching(false);
@@ -231,7 +235,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ session }) => {
   // ── Access guard: solo admin ──
   if (!activeMembership || activeMembership.role !== 'admin') {
     return (
-      <div className="p-8 mt-16 flex flex-col items-center justify-center min-h-[60vh]">
+      <div className="p-8 flex flex-col items-center justify-center min-h-[60vh]">
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center max-w-sm">
           <div className="w-16 h-16 bg-rose-50 rounded-full flex items-center justify-center mx-auto mb-4">
             <Shield className="w-8 h-8 text-rose-400" />
@@ -251,7 +255,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ session }) => {
   const totalPayroll = members.reduce((acc, m) => acc + (m.salario || 0), 0);
 
   return (
-    <div className="p-6 lg:p-8 max-w-[1440px] mx-auto mt-16 space-y-8">
+    <div className="p-6 lg:p-8 max-w-[1440px] mx-auto space-y-8">
 
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">

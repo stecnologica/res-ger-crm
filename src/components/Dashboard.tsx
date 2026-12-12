@@ -279,11 +279,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onNavigate }) => {
     setLoading(false);
   };
   if (loading) {
-    return <div className="p-10 text-center text-[#434656] mt-16">Cargando dashboard...</div>;
+    return <div className="p-10 text-center text-[#434656]">Cargando dashboard...</div>;
   }
 
   return (
-    <div className="p-8 max-w-[1440px] mx-auto mt-16 bg-[#f8f9fc] min-h-screen">
+    <div className="p-8 max-w-[1440px] mx-auto bg-[#f8f9fc] min-h-screen">
       <div className="space-y-6">
         {/* Title Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">

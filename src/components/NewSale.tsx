@@ -4,6 +4,14 @@ import { supabase } from '../lib/supabase';
 import { Product, Client } from '../types';
 import { useCompany } from '../context/CompanyContext';
 import { formatCOP } from '../lib/formatCurrency';
+import { ConsentCheckbox } from './ConsentCheckbox';
+import {
+  filterPersonName,
+  filterPhone,
+  isValidPersonName,
+  isValidPhone,
+  VALIDATION_MESSAGES,
+} from '../lib/validation';
 import jsPDF from 'jspdf';
 import * as htmlToImage from 'html-to-image';
 import { AnimatePresence, motion } from 'motion/react';
@@ -46,6 +54,7 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
 
   // New Customer Modal
   const [showNewCustomerModal, setShowNewCustomerModal] = useState(false);
+  const [custConsent, setCustConsent] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustEmail, setNewCustEmail] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
@@ -74,24 +83,21 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
   const cartRef = useRef<HTMLDivElement>(null);
   const [isCartVisible, setIsCartVisible] = useState(false);
 
+  // Depende de `loading`: mientras carga, el panel del carrito aún no existe y no habría qué observar
   useEffect(() => {
+    const cartPanel = cartRef.current;
+    if (!cartPanel) return;
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         setIsCartVisible(entry.isIntersecting);
       },
       { threshold: 0 } // Se activa de inmediato cuando cualquier píxel entra en el viewport
     );
+    observer.observe(cartPanel);
 
-    if (cartRef.current) {
-      observer.observe(cartRef.current);
-    }
-
-    return () => {
-      if (cartRef.current) {
-        observer.unobserve(cartRef.current);
-      }
-    };
-  }, []);
+    return () => observer.disconnect();
+  }, [loading]);
 
   useEffect(() => {
     if (activeCompany) {
@@ -255,6 +261,18 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
         finalCustomerAddress = manualAddress.trim() || null;
       }
 
+      // El texto del buscador puede terminar siendo el nombre de un cliente no registrado.
+      if (!selectedClient) {
+        if (!isValidPersonName(finalCustomerName)) {
+          alert(VALIDATION_MESSAGES.personName);
+          return;
+        }
+        if (!isValidPhone(finalCustomerPhone ?? '')) {
+          alert(VALIDATION_MESSAGES.phone);
+          return;
+        }
+      }
+
       // 1. Insert Sale
       const salePayload = {
         cliente_id: selectedClient ? selectedClient.id : null,
@@ -358,6 +376,14 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
     e.preventDefault();
     if (!newCustName.trim() || !newCustPhone.trim() || !newCustAddress.trim() || !activeCompany) {
       alert('El nombre, teléfono y dirección son obligatorios');
+      return;
+    }
+    if (!isValidPersonName(newCustName)) {
+      alert(VALIDATION_MESSAGES.personName);
+      return;
+    }
+    if (!isValidPhone(newCustPhone)) {
+      alert(VALIDATION_MESSAGES.phone);
       return;
     }
 
@@ -566,11 +592,11 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
   };
 
   if (loading) {
-    return <div className="p-10 text-center text-[#434656] mt-16">Cargando catálogo...</div>;
+    return <div className="p-10 text-center text-[#434656]">Cargando catálogo...</div>;
   }
 
   return (
-    <div className="p-8 max-w-[1440px] mx-auto mt-16 bg-[#f8f9fc] min-h-screen">
+    <div className="p-8 max-w-[1440px] mx-auto bg-[#f8f9fc] min-h-screen">
       
       {/* HEADER */}
       <div className="flex items-center gap-2 mb-6 cursor-pointer" onClick={onCancel}>
@@ -781,7 +807,7 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
                 {clientAssignMode === 'registered' && !selectedClient && !isCounterConfirmed && (
                   <button 
                     type="button"
-                    onClick={() => setShowNewCustomerModal(true)}
+                    onClick={() => { setCustConsent(false); setShowNewCustomerModal(true); }}
                     className="text-[10px] text-[#003ec7] font-bold hover:underline flex items-center gap-0.5 cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[11px]">add</span>
@@ -909,8 +935,8 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
                           <input 
                             type="text" 
                             value={counterName}
-                            onChange={(e) => setCounterName(e.target.value)}
-                            placeholder="Ej: Carlos Ruiz / Cliente Anónimo"
+                            onChange={(e) => setCounterName(filterPersonName(e.target.value))}
+                            placeholder="Ej: Carlos Ruiz"
                             className="w-full bg-white border border-[#c3c5d9]/60 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#003ec7] transition-all font-medium text-[#191b25]"
                           />
                         </div>
@@ -922,7 +948,8 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
                           <input
                             type="text"
                             value={manualPhone}
-                            onChange={(e) => setManualPhone(e.target.value)}
+                            inputMode="numeric"
+                            onChange={(e) => setManualPhone(filterPhone(e.target.value))}
                             placeholder="Para la factura..."
                             className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#003ec7]"
                           />
@@ -1089,7 +1116,7 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
                       type="text"
                       required
                       value={newCustName}
-                      onChange={(e) => setNewCustName(e.target.value)}
+                      onChange={(e) => setNewCustName(filterPersonName(e.target.value))}
                       placeholder="Ej: Juan Carlos Pérez"
                       className="w-full bg-[#fbf8ff] border border-[#c3c5d9]/50 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#003ec7]"
                     />
@@ -1101,8 +1128,9 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
                       type="tel"
                       required
                       value={newCustPhone}
-                      onChange={(e) => setNewCustPhone(e.target.value)}
-                      placeholder="Ej: 555-0123"
+                      inputMode="numeric"
+                      onChange={(e) => setNewCustPhone(filterPhone(e.target.value))}
+                      placeholder="Ej: 3001234567"
                       className="w-full bg-[#fbf8ff] border border-[#c3c5d9]/50 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#003ec7]"
                     />
                   </div>
@@ -1128,6 +1156,10 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
                       placeholder="Ej: Calle Gran Vía 12, Madrid"
                       className="w-full bg-[#fbf8ff] border border-[#c3c5d9]/50 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#003ec7]"
                     />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <ConsentCheckbox variant="customer" checked={custConsent} onChange={setCustConsent} />
                   </div>
                 </div>
 
@@ -1262,7 +1294,7 @@ export const NewSale: React.FC<NewSaleProps> = ({ onCancel, onFinish, user }) =>
 
         {/* Floating Cart Bar (Visible only on mobile/tablet, hidden on desktop and when cart checkout panel is visible) */}
         {cart.length > 0 && !isCartVisible && (
-          <div className="fixed bottom-4 left-4 right-4 z-40 lg:hidden transition-all duration-300">
+          <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-40 lg:hidden transition-all duration-300">
             <div 
               onClick={scrollToCart}
               className="bg-[#091426] text-white px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between border border-white/10 cursor-pointer hover:bg-slate-900 transition-all active:scale-[0.98]"

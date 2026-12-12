@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'motion/react';
 import { LogIn, UserPlus, Mail, Lock, User, AlertCircle, Loader2, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import logoImg from '../assets/logo.png';
+import { ConsentCheckbox } from './ConsentCheckbox';
+import { LEGAL_VERSION } from '../legal/content';
 
 export const Auth: React.FC = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -15,7 +17,7 @@ export const Auth: React.FC = () => {
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,6 +40,7 @@ export const Auth: React.FC = () => {
         });
         if (error) throw error;
         } else {
+        if (!acceptedTerms) throw new Error('Debes aceptar la política de datos y los términos de uso.');
         const { error, data } = await supabase.auth.signUp({
           email,
           password,
@@ -46,6 +49,9 @@ export const Auth: React.FC = () => {
             emailRedirectTo: `${window.location.origin}/`,
             data: {
               full_name: fullName,
+              // Prueba de la autorización: queda en los metadatos del usuario en Supabase Auth
+              terms_accepted_at: new Date().toISOString(),
+              policy_version: LEGAL_VERSION,
             },
           },
         });
@@ -212,6 +218,10 @@ export const Auth: React.FC = () => {
                     </button>
                   </div>
                 </div>
+              )}
+
+              {!isLogin && !isResettingPassword && (
+                <ConsentCheckbox variant="account" checked={acceptedTerms} onChange={setAcceptedTerms} />
               )}
 
               <button

@@ -4,6 +4,14 @@ import { supabase } from '../lib/supabase';
 import { Client } from '../types';
 import { useCompany } from '../context/CompanyContext';
 import { formatCOP } from '../lib/formatCurrency';
+import { ConsentCheckbox } from './ConsentCheckbox';
+import {
+  filterPersonName,
+  filterPhone,
+  isValidPersonName,
+  isValidPhone,
+  VALIDATION_MESSAGES,
+} from '../lib/validation';
 
 interface ClientsProps {
   onAddClient?: () => void; // Keep for backward compatibility in App.tsx
@@ -34,6 +42,7 @@ export const Clients: React.FC<ClientsProps> = ({ user }) => {
   const [email, setEmail] = useState('');
   const [telefono, setTelefono] = useState('');
   const [direccion, setDireccion] = useState('');
+  const [dataConsent, setDataConsent] = useState(false);
 
   useEffect(() => {
     if (activeCompany) {
@@ -116,6 +125,7 @@ export const Clients: React.FC<ClientsProps> = ({ user }) => {
     setEmail('');
     setTelefono('');
     setDireccion('');
+    setDataConsent(false);
     setShowModal(true);
   };
 
@@ -138,7 +148,10 @@ export const Clients: React.FC<ClientsProps> = ({ user }) => {
       .eq('company_id', activeCompany.id);
 
     if (error) {
-      alert('Error al eliminar cliente: ' + error.message);
+      // 23503: la base protege el historial (el cliente tiene ventas)
+      alert(error.code === '23503'
+        ? `No se puede eliminar a "${name}" porque tiene ventas registradas. Así se conserva el historial.`
+        : 'Error al eliminar cliente: ' + error.message);
     } else {
       setClients(clients.filter(c => c.id !== id));
     }
@@ -148,6 +161,15 @@ export const Clients: React.FC<ClientsProps> = ({ user }) => {
     e.preventDefault();
     if (!nombre.trim()) {
       alert("El nombre es obligatorio");
+      return;
+    }
+    // Solo se exige a datos nuevos o modificados, para no bloquear registros antiguos.
+    if (nombre !== editingClient?.nombre && !isValidPersonName(nombre)) {
+      alert(VALIDATION_MESSAGES.personName);
+      return;
+    }
+    if (telefono !== (editingClient?.telefono || '') && !isValidPhone(telefono)) {
+      alert(VALIDATION_MESSAGES.phone);
       return;
     }
     if (!activeCompany) return;
@@ -198,11 +220,11 @@ export const Clients: React.FC<ClientsProps> = ({ user }) => {
   };
 
   if (loading) {
-    return <div className="p-10 text-center text-[#434656] mt-16">Cargando base de clientes...</div>;
+    return <div className="p-10 text-center text-[#434656]">Cargando base de clientes...</div>;
   }
 
   return (
-    <div className="p-8 max-w-[1440px] mx-auto mt-16 bg-[#f8f9fc] min-h-screen">
+    <div className="p-8 max-w-[1440px] mx-auto bg-[#f8f9fc] min-h-screen">
       <div className="space-y-6">
         
         {/* Title header */}
@@ -393,7 +415,7 @@ export const Clients: React.FC<ClientsProps> = ({ user }) => {
                     type="text"
                     required
                     value={nombre}
-                    onChange={(e) => setNombre(e.target.value)}
+                    onChange={(e) => setNombre(filterPersonName(e.target.value))}
                     placeholder="ej. Juan Carlos López"
                     className="w-full bg-[#fbf8ff] border border-[#c3c5d9]/50 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-[#003ec7]"
                   />
@@ -404,8 +426,9 @@ export const Clients: React.FC<ClientsProps> = ({ user }) => {
                   <input 
                     type="tel"
                     value={telefono}
-                    onChange={(e) => setTelefono(e.target.value)}
-                    placeholder="ej. +57 300 000 0000"
+                    inputMode="numeric"
+                    onChange={(e) => setTelefono(filterPhone(e.target.value))}
+                    placeholder="ej. 3000000000"
                     className="w-full bg-[#fbf8ff] border border-[#c3c5d9]/50 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-[#003ec7] font-mono"
                   />
                 </div>
@@ -431,6 +454,10 @@ export const Clients: React.FC<ClientsProps> = ({ user }) => {
                     className="w-full bg-[#fbf8ff] border border-[#c3c5d9]/50 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-[#003ec7]"
                   />
                 </div>
+
+                {!editingClient && (
+                  <ConsentCheckbox variant="customer" checked={dataConsent} onChange={setDataConsent} />
+                )}
 
                 <div className="pt-4 flex gap-3 border-t border-gray-100">
                   <button 
