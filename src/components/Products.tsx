@@ -1,20 +1,24 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { Product } from '../types';
 import { useCompany } from '../context/CompanyContext';
 import { formatCOP } from '../lib/formatCurrency';
 import { filterProductName, isValidProductName, VALIDATION_MESSAGES } from '../lib/validation';
+import { removeProductImage, uploadProductImage } from '../lib/productImages';
+import { ProductPhoto, ProductPhotos } from './ProductPhotos';
 
 interface ProductsProps {
   onAddProduct?: () => void;
   onEditProduct?: (product: Product) => void;
   onBulkUpload?: () => void;
+  onOpenCatalog?: () => void;
   user: User;
 }
 
-export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
+export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload, onOpenCatalog }) => {
   const { activeCompany, activeMembership } = useCompany();
+  const isAdmin = activeMembership?.role === 'admin';
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -35,12 +39,27 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
   const [stock, setStock] = useState<number | ''>('');
   const [minStock, setMinStock] = useState<number | ''>('');
   const [category, setCategory] = useState('');
+  const [inCatalog, setInCatalog] = useState(false);
+
+  // Fotos del formulario; la primera es la principal
+  const [photos, setPhotos] = useState<ProductPhoto[]>([]);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
 
   useEffect(() => {
     if (activeCompany) {
       fetchProducts();
     }
   }, [activeCompany]);
+
+  // Al cerrar el formulario se liberan las vistas previas
+  useEffect(() => {
+    if (!showModal) return;
+    return () => photosRef.current.forEach((p) => p.file && URL.revokeObjectURL(p.url));
+  }, [showModal]);
+
+  const savedPhotos = (product?: Product | null): string[] =>
+    [product?.imagen_url, ...(product?.imagenes_extra ?? [])].filter((url): url is string => !!url);
 
   const fetchProducts = async () => {
     if (!activeCompany) return;
@@ -97,6 +116,8 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
     setStock('');
     setMinStock('');
     setCategory(existingCategories.length > 0 ? existingCategories[0] : 'General');
+    setInCatalog(false);
+    setPhotos([]);
     setShowModal(true);
   };
 
@@ -110,6 +131,8 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
     setStock(product.stock !== undefined ? product.stock : 0);
     setMinStock(product.stock_minimo !== undefined ? product.stock_minimo : 10);
     setCategory(product.categoria || 'General');
+    setInCatalog(!!product.en_catalogo);
+    setPhotos(savedPhotos(product).map((url) => ({ url })));
     setShowModal(true);
   };
 
@@ -129,6 +152,29 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
 
     setIsSubmitting(true);
 
+    // 1. Fotos: se suben primero para guardar sus direcciones junto con el producto
+    const previousPhotos = savedPhotos(editingProduct);
+    const uploaded: string[] = [];
+    const urls: string[] = [];
+    const discardUploaded = () => Promise.all(uploaded.map((url) => removeProductImage(activeCompany.id, url)));
+
+    try {
+      for (const photo of photos) {
+        if (photo.file) {
+          const { url } = await uploadProductImage(activeCompany.id, photo.file);
+          uploaded.push(url);
+          urls.push(url);
+        } else {
+          urls.push(photo.url);
+        }
+      }
+    } catch (err: any) {
+      await discardUploaded();
+      alert('No se pudo subir la imagen: ' + (err?.message || 'error desconocido'));
+      setIsSubmitting(false);
+      return;
+    }
+
     const payload = {
       nombre: name,
       descripcion: description,
@@ -137,10 +183,15 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
       stock: Number(stock),
       stock_minimo: Number(minStock),
       categoria: category,
+      imagen_url: urls[0] ?? null,
+      imagenes_extra: urls.slice(1),
+      // Solo un administrador decide qué entra al catálogo; para los demás el campo no se envía
+      ...(isAdmin ? { en_catalogo: inCatalog } : {}),
       company_id: activeCompany.id,
       user_id: user.id
     };
 
+    // 2. Producto. Si falla, se borran las fotos recién subidas para no dejar archivos sueltos.
     if (editingProduct) {
       // Edit mode
       const { data, error } = await supabase
@@ -152,9 +203,12 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
 
       if (error) {
         alert('Error al actualizar el producto: ' + error.message);
+        await discardUploaded();
       } else if (data) {
         setProducts(products.map(p => p.id === editingProduct.id ? data[0] : p));
         setShowModal(false);
+        // Las fotos que se quitaron ya no se usan
+        await Promise.all(previousPhotos.filter((url) => !urls.includes(url)).map((url) => removeProductImage(activeCompany.id, url)));
       }
     } else {
       // Create mode
@@ -165,6 +219,7 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
 
       if (error) {
         alert('Error al crear el producto: ' + error.message);
+        await discardUploaded();
       } else if (data) {
         setProducts([...products, data[0]]);
         setShowModal(false);
@@ -174,6 +229,7 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
   };
 
   const handleDelete = async (productId: string, productName: string) => {
+    if (!activeCompany) return;
     if (window.confirm(`¿Está seguro de que desea eliminar el producto "${productName}" del inventario?`)) {
       const { error } = await supabase
         .from('productos')
@@ -187,7 +243,9 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
           ? `No se puede eliminar "${productName}" porque ya tiene ventas u otros registros asociados. Si ya no lo vendes, deja su stock en 0.`
           : 'Error al eliminar producto: ' + error.message);
       } else {
+        const deleted = products.find(p => p.id === productId);
         setProducts(products.filter(p => p.id !== productId));
+        await Promise.all(savedPhotos(deleted).map((url) => removeProductImage(activeCompany.id, url)));
       }
     }
   };
@@ -229,7 +287,16 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
             <p className="text-xs text-[#434656] mt-0.5">Controla existencias, precios de venta, costos y alertas críticas de reposición.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {activeMembership?.role === 'admin' && (
+            {isAdmin && (
+              <button
+                onClick={onOpenCatalog}
+                className="bg-white border border-[#003ec7] text-[#003ec7] hover:bg-[#003ec7]/5 px-4 py-2.5 rounded-lg font-display text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-sm">storefront</span>
+                Catálogo público
+              </button>
+            )}
+            {isAdmin && (
               <button
                 onClick={onBulkUpload}
                 className="bg-white border border-[#003ec7] text-[#003ec7] hover:bg-[#003ec7]/5 px-4 py-2.5 rounded-lg font-display text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
@@ -313,9 +380,30 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
                   return (
                     <tr key={prod.id} className="hover:bg-slate-50/50 transition-colors">
                       <td className="p-4">
-                        <div>
-                          <div className="font-bold text-gray-900">{prod.nombre}</div>
-                          <div className="text-[10px] text-[#434656] max-w-[200px] truncate">{prod.descripcion || 'Sin descripción'}</div>
+                        <div className="flex items-center gap-3">
+                          {prod.imagen_url ? (
+                            <img
+                              src={prod.imagen_url}
+                              alt=""
+                              loading="lazy"
+                              className="w-10 h-10 rounded-lg object-cover border border-gray-100 bg-slate-50 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-gray-100 flex items-center justify-center text-slate-300 shrink-0">
+                              <span className="material-symbols-outlined text-lg">image</span>
+                            </div>
+                          )}
+                          <div>
+                            <div className="font-bold text-gray-900">{prod.nombre}</div>
+                            <div className="text-[10px] text-[#434656] max-w-[200px] truncate">{prod.descripcion || 'Sin descripción'}</div>
+                            {prod.en_catalogo && (
+                              <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold font-display ${
+                                isOut ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-700'
+                              }`}>
+                                {isOut ? 'En catálogo · oculto sin stock' : 'En catálogo'}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="p-4">
@@ -401,7 +489,7 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
         {/* ADD / EDIT PRODUCT MODAL */}
         {showModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[#c3c5d9]/40">
+            <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[#c3c5d9]/40 max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center mb-4 pb-3 border-b border-gray-100">
                 <h3 className="font-display font-extrabold text-[#191b25] text-base">
                   {editingProduct ? 'Editar Ficha de Producto' : 'Cargar Nuevo Producto'}
@@ -515,12 +603,42 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload }) => {
                   {/* Short Description */}
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-semibold text-[#434656] mb-1 font-display">Descripción breve</label>
-                    <textarea 
+                    <textarea
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="ej. Pan dulce horneado diariamente con cobertura fina..."
                       className="w-full bg-[#fbf8ff] border border-[#c3c5d9]/50 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-[#003ec7] h-16 resize-none"
                     />
+                  </div>
+
+                  {/* Public catalog switch (admins only) */}
+                  {isAdmin && (
+                    <div className="sm:col-span-2">
+                      <label className="flex items-start gap-2 text-xs text-[#434656] cursor-pointer p-3 rounded-xl bg-[#fbf8ff] border border-[#c3c5d9]/40">
+                        <input
+                          type="checkbox"
+                          checked={inCatalog}
+                          onChange={(e) => setInCatalog(e.target.checked)}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          <span className="font-bold text-[#191b25]">Mostrar en catálogo</span>
+                          <span className="block text-[#737688]">
+                            Solo se muestra si tiene stock, y llega al público cuando pulses Publicar en Catálogo público.
+                          </span>
+                          {inCatalog && Number(stock) <= 0 && (
+                            <span className="block mt-1 font-semibold text-amber-700">
+                              Ahora no se mostrará porque no tiene stock.
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    </div>
+                  )}
+
+                  {/* Product photos */}
+                  <div className="sm:col-span-2">
+                    <ProductPhotos photos={photos} onChange={setPhotos} disabled={isSubmitting} />
                   </div>
 
                 </div>
