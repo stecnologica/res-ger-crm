@@ -44,7 +44,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentScreen, onNavigate 
     className="lg:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 bg-brand-navy border-t border-white/10 pb-[env(safe-area-inset-bottom)]"
   >
     {ITEMS.map(({ screen, ...item }) => (
-      <NavButton key={screen} {...item} active={currentScreen === screen || (screen === 'Products' && currentScreen === 'BulkUpload')} onClick={() => onNavigate(screen)} />
+      <NavButton key={screen} {...item} active={currentScreen === screen || (screen === 'Products' && (currentScreen === 'BulkUpload' || currentScreen === 'Catalog'))} onClick={() => onNavigate(screen)} />
     ))}
   </nav>
 );

@@ -19,6 +19,7 @@ import { Settings } from './components/Settings';
 import { NewSale } from './components/NewSale';
 import { UserManagement } from './components/UserManagement';
 import { BulkUpload } from './components/BulkUpload';
+import { CatalogSettings } from './components/CatalogSettings';
 import { SalesHistory } from './components/SalesHistory';
 import { Auth } from './components/Auth';
 import { ResetPassword } from './components/ResetPassword';
@@ -285,6 +286,7 @@ function AppContent({ session }: { session: Session | null }) {
           key="Products" 
           onAddProduct={() => navigate('CreateProduct')}
           onBulkUpload={() => navigate('BulkUpload')}
+          onOpenCatalog={() => navigate('Catalog')}
           onEditProduct={(prod) => {
             setEditingProduct(prod);
             navigate('EditProduct');
@@ -293,6 +295,8 @@ function AppContent({ session }: { session: Session | null }) {
         />;
       case 'BulkUpload':
         return <BulkUpload key="BulkUpload" onBack={() => navigate('Products')} />;
+      case 'Catalog':
+        return <CatalogSettings key="Catalog" onBack={() => navigate('Products')} onOpenProducts={() => navigate('Products')} />;
       case 'CreateProduct':
         return <CreateProduct key="CreateProduct" onCancel={() => navigate('Products')} onSave={() => navigate('Products')} user={session.user} />;
       case 'EditProduct':

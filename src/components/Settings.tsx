@@ -211,6 +211,19 @@ export const Settings: React.FC<SettingsProps> = ({ user, onNavigate, isAdmin, a
             <ChevronRight className="w-4 h-4 text-indigo-400" />
           </button>
 
+          {isAdmin && (
+            <button
+              onClick={() => onNavigate('Catalog')}
+              className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-all border border-indigo-100"
+            >
+              <div className="flex items-center gap-3">
+                <Globe className="w-4 h-4" />
+                <span>Catálogo público</span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-indigo-400" />
+            </button>
+          )}
+
           {/* Database and System tab */}
           <button
             onClick={() => onTabChange('database')}

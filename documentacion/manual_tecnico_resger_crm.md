@@ -1,14 +1,16 @@
 # 📋 Manual Técnico — RES-GER CRM
-**Versión:** 2.1 | **Actualizado:** 21 agosto 2026
-**Stack:** React 18 + TypeScript + Vite + Supabase + TailwindCSS + Recharts
+**Versión:** 3.0 | **Actualizado:** 21 diciembre 2026
+**Stack:** React 19 + TypeScript + Vite + Supabase + TailwindCSS 4 + Recharts
 
 ---
 
 ## 1. Descripción General
 
-**RES-GER CRM** es un sistema de gestión comercial multi-empresa para negocios locales colombianos. Gestión de ventas (POS), inventario, clientes, colaboradores y analíticas de desempeño.
+**RES-GER CRM** es un sistema de gestión comercial multi-empresa para negocios locales colombianos. Gestión de ventas (POS), inventario, clientes, colaboradores, analíticas de desempeño y catálogo público en línea.
 
 Soporta múltiples empresas por usuario y múltiples usuarios por empresa, con roles **Administrador** y **Empleado**.
+
+Producción: Vercel publica desde la rama **`develop`**. Cualquier cambio unido a `develop` queda en línea.
 
 ---
 
@@ -18,28 +20,40 @@ Soporta múltiples empresas por usuario y múltiples usuarios por empresa, con r
 res-ger-crm/
 ├── src/
 │   ├── components/
-│   │   ├── Dashboard.tsx       # Dashboard analítico 360° con filtros de período
-│   │   ├── NewSale.tsx         # Punto de Venta (POS)
-│   │   ├── Products.tsx        # Gestión de inventario
-│   │   ├── SalesHistory.tsx    # Historial y generación de facturas PDF
-│   │   ├── Clients.tsx         # CRM de clientes
-│   │   ├── UserManagement.tsx  # Colaboradores, nómina y productividad
-│   │   ├── Settings.tsx        # Configuración con pestaña Base de Datos
-│   │   ├── Auth.tsx            # Login / Registro
-│   │   ├── TopBar.tsx          # Barra superior, selector de empresa
-│   │   ├── BulkUpload.tsx      # [EN DESARROLLO] Cargue masivo de inventario (ver §9)
-│   │   └── Sidebar.tsx
-│   ├── context/
-│   │   └── CompanyContext.tsx  # Contexto global de empresa activa
+│   │   ├── Dashboard.tsx        # Dashboard analítico con filtros de período
+│   │   ├── NewSale.tsx          # Punto de Venta (POS)
+│   │   ├── Products.tsx         # Gestión de inventario
+│   │   ├── ProductPhotos.tsx    # Galería de fotos de un producto
+│   │   ├── BulkUpload.tsx       # Cargue masivo desde CSV o Excel
+│   │   ├── CatalogSettings.tsx  # Configuración del catálogo público
+│   │   ├── SalesHistory.tsx     # Historial y facturas PDF
+│   │   ├── Clients.tsx          # CRM de clientes
+│   │   ├── UserManagement.tsx   # Colaboradores, nómina y productividad
+│   │   ├── Settings.tsx         # Configuración
+│   │   ├── Auth.tsx             # Ingreso y registro
+│   │   ├── ResetPassword.tsx    # Cambio de contraseña
+│   │   ├── ConsentCheckbox.tsx  # Casilla de autorización de datos
+│   │   ├── LegalModal.tsx       # Política de privacidad y términos
+│   │   ├── TopBar.tsx           # Barra superior y selector de empresa
+│   │   ├── Sidebar.tsx          # Menú de escritorio
+│   │   └── BottomNav.tsx        # Menú inferior de celular y tableta
+│   ├── context/CompanyContext.tsx
+│   ├── legal/content.ts         # Texto legal y su versión
 │   ├── lib/
 │   │   ├── supabase.ts
-│   │   ├── formatCurrency.ts   # formatCOP() — pesos colombianos
-│   │   ├── initialData.ts      # Sectores y catálogos de demostración
-│   │   └── bulkUploadParsers.ts # [PENDIENTE] Parsers de CSV/XLSX en cliente (ver §9)
-│   └── App.tsx                 # Enrutador principal
+│   │   ├── idleClock.ts, inactivity.ts   # Cierre de sesión por inactividad
+│   │   ├── validation.ts                 # Reglas de entrada de formularios
+│   │   ├── bulkUploadParsers.ts          # Lectura de CSV y XLSX
+│   │   ├── catalogContract.ts            # Contrato con el sitio del catálogo
+│   │   ├── productImages.ts              # Imágenes en Storage
+│   │   ├── formatCurrency.ts             # formatCOP()
+│   │   └── initialData.ts                # Sectores y datos de demostración
+│   └── App.tsx                  # Enrutador principal
 ```
 
-> Nota: `BulkUpload.tsx` y `bulkUploadParsers.ts` todavía no existen en el código — están listados aquí como referencia de dónde deben crearse cuando se implemente el frontend de §9.
+> `CreateProduct.tsx` y `EditProduct.tsx` son pantallas antiguas sin uso. Están pendientes de eliminar.
+
+El sitio público de catálogos es un proyecto aparte (`catalogo-resger`). Ver [catalogo_publico.md](catalogo_publico.md).
 
 ---
 
@@ -55,100 +69,125 @@ Proyecto Supabase: `resger-crm` (ref `xqyyicehzbwkroyylznd`, Postgres 17, regió
 | `companies` | Empresas |
 | `company_members` | Relación usuario-empresa con `role` y `salario` |
 | `company_invitations` | Invitaciones pendientes |
-| `productos` | Catálogo por empresa |
+| `productos` | Inventario por empresa |
+| `catalogs` | Configuración y copia publicada del catálogo, una por empresa |
 | `clientes` | Clientes por empresa |
-| `ventas` | Cabecera de cada venta |
-| `venta_items` | Líneas de detalle de cada venta |
-| `cierres_caja` | Cierres de caja por período (existe en producción; **no documentado hasta esta versión** — revisar con el equipo qué pantalla lo alimenta) |
-| `pilot_registrations` | Registros del formulario de pilotos/landing, sin relación con el CRM operativo |
-| `bulk_uploads` | **Nueva.** Cabecera de auditoría de cada cargue masivo de inventario confirmado (ver §9) |
-| `bulk_upload_items` | **Nueva.** Detalle línea a línea de cada cargue masivo (ver §9) |
+| `ventas` / `venta_items` | Cabecera y líneas de cada venta |
+| `cierres_caja` | Cierres de caja (falta confirmar qué pantalla la usa) |
+| `pilot_registrations` | Registros del formulario de la landing |
+| `bulk_uploads` / `bulk_upload_items` | Auditoría de cada cargue masivo |
 
 ### Columnas clave
 
 ```sql
 -- company_members
-salario NUMERIC(12,2) DEFAULT 0   -- Salario mensual del colaborador
+salario        NUMERIC(12,2) DEFAULT 0
 
 -- productos
-stock_minimo INTEGER   -- Umbral de alerta de stock crítico
-costo NUMERIC          -- Usado para calcular utilidad en el Dashboard
-sku TEXT                -- NUEVO (21 ago 2026). Código de proveedor opcional,
-                         -- para emparejamiento exacto en el cargue masivo (§9.3, HU-CM-09)
+stock_minimo   INTEGER        -- umbral de stock crítico
+costo          NUMERIC        -- para la utilidad del Dashboard
+sku            TEXT           -- código, se numera automáticamente
+imagen_url     TEXT           -- foto principal
+imagenes_extra TEXT[]         -- hasta 4 fotos más
+en_catalogo    BOOLEAN        -- visible en el catálogo si además tiene stock
 ```
 
-### Funciones y RPC existentes
+### Funciones y RPC
 
-| Función | Tipo | Uso |
-|---|---|---|
-| `get_dashboard_summary(p_company_id)` | RPC, `security invoker` | KPIs, gráficas y ranking del Dashboard en una sola llamada |
-| `is_company_admin(check_company_id)` | Helper, `security definer` | Devuelve `true` si el usuario autenticado es admin de esa empresa. Reutilizada por RLS y por `apply_bulk_restock` (§9) |
-| `get_user_companies()` | Helper, `security definer` | Empresas del usuario autenticado |
-| `handle_new_user()` / `process_pending_invitations()` | Triggers de `auth.users`, `security definer` | Crean el perfil y procesan invitaciones pendientes al registrarse un usuario |
-| `apply_bulk_restock(p_company_id, p_source_type, p_source_filename, p_lines)` | RPC, `security invoker` | **Nueva (21 ago 2026).** Aplica de forma atómica un cargue masivo ya revisado y confirmado por un admin (ver §9.2) |
+| Función | Uso |
+|---|---|
+| `create_company` | Crea la empresa y su administrador en un solo paso |
+| `find_profile_by_email` | Busca un usuario al invitar colaboradores |
+| `get_dashboard_summary` | Indicadores del Dashboard en una llamada |
+| `apply_bulk_restock` | Aplica un cargue masivo confirmado, todo o nada |
+| `publish_catalog`, `catalog_status`, `get_public_catalog` | Catálogo público |
+| `build_catalog_snapshot` | Uso interno del catálogo |
+| `is_company_admin`, `get_user_companies` | Apoyo para las reglas de acceso |
+| `handle_new_user`, `process_pending_invitations` | Disparadores al registrarse un usuario |
+| `assign_product_sku`, `next_product_sku` | Numeración automática de productos |
 
-### Row Level Security (RLS)
+### Seguridad de filas (RLS)
 
-RLS está activo en las 12 tablas de `public`. El aislamiento entre empresas se basa en `company_id IN (SELECT company_id FROM company_members WHERE user_id = auth.uid())`.
+RLS está activo en todas las tablas de `public`.
 
-**Corrección aplicada el 21 ago 2026:** las políticas de `INSERT` de `productos` y `ventas` solo validaban `auth.uid() = user_id`, sin confirmar que `company_id` perteneciera a una empresa del usuario. Un usuario autenticado podía, en teoría, insertar una fila con el `company_id` de una empresa ajena (no podía leerla después, pero sí contaminar los datos de otra empresa). Se corrigieron ambas políticas para exigir también `company_id IN (SELECT company_id FROM company_members WHERE user_id = auth.uid())`.
+**Aplicado:**
+- 21 ago 2026: las políticas de `INSERT` de `productos` y `ventas` validan que la empresa sea del usuario.
+- 12 dic 2026: alta de empresa y búsqueda por correo mediante funciones, y ajuste de claves foráneas.
 
-### Extensiones habilitadas
+**⚠️ Pendiente (prioridad alta):** falta restringir mejor el acceso entre empresas en algunas reglas. La propuesta está en `documentacion/sql/propuesta_01_seguridad_rls.sql` (archivo local). Aplicar después de probarla.
 
-Además de las estándar de Supabase (`pgcrypto`, `uuid-ossp`, `pg_stat_statements`, `pg_net`), se activaron el 21 ago 2026:
+### Storage
 
-- `pg_trgm` — similitud de texto por trigramas, usada para el emparejamiento automático de nombres en el cargue masivo (§9.3).
-- `unaccent` — normaliza tildes/acentos para que "Café" y "Cafe" se reconozcan como el mismo texto.
+Bucket `product-images` (lectura pública, 2 MB, JPG/PNG/WEBP), con una carpeta por empresa.
+
+### Extensiones
+
+`pg_trgm` y `unaccent` (preparadas para emparejar nombres por similitud), además de las estándar de Supabase.
 
 ---
 
 ## 4. Módulos
 
 ### 4.1 Dashboard 360°
-- **Filtros:** Día / Semana / Mes — recalcula todos los KPIs y gráficas dinámicamente.
-- **KPIs:** Ventas, Transacciones, Utilidad Estimada, Alertas de Stock.
-- **Gráficas:** LineChart de rendimiento + BarChart Top 5 productos.
-- **Productividad del Equipo:** Rankings de vendedores reales del período desde `profiles`.
-- **Listado de Productos Vendidos:** Tabla completa con scroll de todos los artículos vendidos.
+- Filtros Día / Semana / Mes.
+- KPIs: ventas, transacciones, utilidad estimada y alertas de stock.
+- Gráficas de rendimiento y Top 5 de productos, productividad del equipo y listado de productos vendidos.
 
 ### 4.2 Punto de Venta (POS)
-- Carrito + búsqueda de productos + cliente manual o desde BD.
-- Al confirmar: INSERT en `ventas` y `venta_items` + UPDATE de stock filtrando por `company_id`.
-- ⚠️ **Deuda técnica conocida:** estos 3 pasos se ejecutan como llamadas separadas desde el cliente (`NewSale.tsx`), no como una transacción atómica del servidor. Si el segundo o tercer paso falla, puede quedar una venta sin items o el stock desincronizado. Identificado y documentado, pendiente de decisión del equipo sobre cuándo abordarlo (mismo patrón de solución que se usó en `apply_bulk_restock`, ver §9.2).
+- Carrito, búsqueda de productos y cliente manual o desde la base.
+- ⚠️ **Deuda técnica:** la venta, sus líneas y el stock se guardan en llamadas separadas. Si una falla, los datos pueden quedar incompletos. Conviene una función transaccional como `apply_bulk_restock`.
 
 ### 4.3 Historial de Ventas
-- Filtros por fecha / cliente / vendedor.
-- Generación de **PDF con formato COP** (punto de miles, sin decimales).
-- Anulación de ventas con restauración de stock.
+- Filtros por fecha, cliente y vendedor; PDF en formato COP; anulación con restauración de stock.
 
 ### 4.4 Colaboradores y Nómina
-- **Tabla de nómina** con columna **Salario Mensual editable inline** (guardada en Supabase).
-- **KPI Nómina Total** = suma de todos los salarios.
-- **Ranking de Productividad** con barras de progreso porcentual.
-- Invitar colaboradores por email; gestión de invitaciones pendientes.
+- Salario mensual editable, nómina total, ranking de productividad e invitaciones por correo.
 
 ### 4.5 Configuración
-| Pestaña | Contenido |
-|---|---|
-| Perfil | Nombre empresa, país, IVA |
-| Impuestos | Tasa de IVA por defecto |
-| Soporte | Canal de ayuda |
-| **Base de Datos** | Cargar catálogo de demostración por sector (solo admin) |
+Perfil de la empresa, IVA por defecto, soporte, carga de datos de demostración (solo admin), acceso a Gestión de Equipo y al Catálogo público.
 
-### 4.6 Sectores Comerciales (`lib/initialData.ts`)
+### 4.6 Sectores comerciales (`lib/initialData.ts`)
 `cafeteria` · `ferreteria` · `restaurante` · `minimercado` · `papeleria`
-Cada sector incluye 6–8 productos base con nombre, precio, costo, stock y categoría.
 
-### 4.7 Cargue Masivo de Inventario — **EN DESARROLLO, ver §9**
-Módulo nuevo para reabastecer inventario subiendo CSV, Excel, PDF o foto de una factura/remisión de compra, con emparejamiento automático contra el catálogo y revisión manual obligatoria antes de aplicar cambios. El detalle completo (historias de usuario, diseño técnico, estado de avance) está en `documentacion/historias_usuario_cargue_masivo.md` y en la sección §9 de este documento.
+### 4.7 Cargue masivo de inventario
+- Botón **Cargar factura** en Productos (solo admin).
+- Acepta `.csv` y `.xlsx`, máximo 5 MB y 500 líneas. Incluye plantilla descargable.
+- Las líneas se revisan antes de confirmar; se aplican con `apply_bulk_restock`.
+- Pendiente: leer PDF y fotos de facturas (ver §9).
+
+### 4.8 Catálogo público e imágenes
+- Hasta 5 fotos por producto, reducidas en el navegador antes de subir.
+- Pantalla **Catálogo público** (solo admin) con formato, color, logo, portada, WhatsApp y publicación.
+- Detalle en [catalogo_publico.md](catalogo_publico.md) y [manual_usuario_catalogo.md](manual_usuario_catalogo.md).
+
+### 4.9 Cierre de sesión por inactividad
+- Tras **30 minutos** sin actividad se cierra la sesión, con aviso un minuto antes.
+- La marca de actividad se guarda en el navegador (`resger_last_activity`), así que también aplica al volver después de cerrar la pestaña.
+
+### 4.10 Navegación en celular y tableta
+Menú inferior fijo (`BottomNav.tsx`) en pantallas menores a 1024 px.
+
+### 4.11 Privacidad
+- Política de privacidad y términos en `legal/content.ts` (versión `1.0`), con casillas de autorización.
+- La landing tiene una **copia** del texto; al cambiarlo hay que actualizar ambos y subir `LEGAL_VERSION`.
+- Pendiente: NIT, dirección y teléfono del responsable, plazo de conservación, cláusula del catálogo y revisión de un abogado.
+
+### 4.12 Validaciones de formularios
+| Campo | Regla |
+|---|---|
+| Nombre de persona o cliente | Letras y espacios |
+| Teléfono | Solo números |
+| Nombre de producto | Letras, números y espacios |
+
+La base de datos no exige estas reglas. **Pendiente de decidir:** el nombre de producto no admite puntos ni guiones, así que "1.5L" queda como "15L".
 
 ---
 
 ## 5. Flujo de Creación de Empresa
 
-1. Nombre + selector de sector + checkbox "cargar productos demo".
-2. INSERT en `companies` (con `industry`) → INSERT en `company_members` (como `admin`).
-3. Si checkbox activo: INSERT masivo en `productos` del sector.
+1. Nombre, sector y opción de cargar productos de demostración.
+2. `create_company` crea la empresa y registra al usuario como `admin`.
+3. Si se eligió, se insertan los productos del sector.
 
 ---
 
@@ -156,8 +195,8 @@ Módulo nuevo para reabastecer inventario subiendo CSV, Excel, PDF o foto de una
 
 | Rol | Permisos |
 |---|---|
-| `admin` | Todo: ventas, inventario, clientes, colaboradores, nómina, configuración, **confirmar cargues masivos de inventario** |
-| `employee` | Ventas, inventario, clientes (sin gestión de equipo, nómina ni cargue masivo) |
+| `admin` | Todo, incluidos colaboradores, nómina, cargue masivo y catálogo público |
+| `employee` | Ventas, inventario y clientes; sin gestión de equipo, nómina, cargue masivo ni catálogo |
 
 ---
 
@@ -166,96 +205,69 @@ Módulo nuevo para reabastecer inventario subiendo CSV, Excel, PDF o foto de una
 ```env
 VITE_SUPABASE_URL=https://xxxx.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJ...
+VITE_CATALOG_BASE_URL=https://direccion-del-sitio-de-catalogos
 ```
 
-**Pendiente para el cargue masivo (§9):** una `GEMINI_API_KEY` que debe configurarse **solo como secreto de la Edge Function** en Supabase (no en `.env` del frontend), siguiendo el mismo patrón que ya usa la función `bright-responder` con `RESEND_API_KEY`.
+`VITE_CATALOG_BASE_URL` es opcional: sin ella la pantalla del catálogo muestra solo la ruta. Las variables se leen al compilar, así que tras cambiarlas en Vercel hay que volver a desplegar.
+
+Las claves privadas (`service_role`, proveedores de correo o de IA) nunca van en el frontend ni en la documentación; solo como secretos del servidor.
 
 ## 8. Scripts
 
 ```bash
-npm install    # Instalar dependencias
-npm run dev    # Servidor local → http://localhost:5173
-npm run build  # Build de producción
+npm install     # Instalar dependencias
+npm run dev     # Servidor local → http://localhost:3000
+npm run build   # Build de producción
+npm run lint    # Revisión de tipos
 ```
 
 ---
 
-## 9. Cargue Masivo de Inventario por Documento — estado de avance (21 agosto 2026)
+## 9. Pendientes
 
-Épica completa de historias de usuario, actores, reglas de negocio y criterios de aceptación: `documentacion/historias_usuario_cargue_masivo.md`. Esta sección resume qué ya está construido en Supabase y qué falta en el frontend, para que cualquier persona que retome el trabajo sepa exactamente dónde continuar.
+| Prioridad | Tema |
+|---|---|
+| Alta | Fase de seguridad de acceso entre empresas (§3) |
+| Alta | Venta atómica en el POS (§4.2) |
+| Media | Datos legales pendientes y cláusula del catálogo (§4.11) |
+| Media | Leer facturas en PDF o foto con IA en una Edge Function (ver `historias_usuario_cargue_masivo.md`) |
+| Media | Envío de correos: hoy usa el remitente de pruebas del proveedor y la función necesita refuerzo |
+| Baja | Eliminar pantallas sin uso y dependencias que no se usan (ver `plan_correccion_codigo.md`) |
+| Baja | Los productos con ventas o cargues no se pueden eliminar; se dejan en stock 0 |
 
-### 9.1 Objetivo
-
-Permitir que un Administrador suba un documento (CSV, Excel, PDF o foto de una factura/remisión de compra), el sistema extraiga las líneas automáticamente, las empareje contra el catálogo existente, y solo después de que el Administrador revise y confirme, se actualice el stock (y opcionalmente el costo) de forma atómica — nunca de forma automática ni parcial.
-
-### 9.2 ✅ Ya construido (base de datos, Supabase, 21 ago 2026)
-
-- **Columna `productos.sku`** (texto, opcional) + índice `idx_productos_company_sku`, para reconocimiento exacto por código de proveedor a futuro (HU-CM-09).
-- **Índice de trigramas `idx_productos_nombre_trgm`** sobre `productos.nombre`, para soportar emparejamiento por similitud de texto (HU-CM-03) sin necesidad de IA para ese paso.
-- **Extensiones `pg_trgm` y `unaccent`** habilitadas.
-- **Tabla `bulk_uploads`**: cabecera de cada carga confirmada (empresa, usuario, fecha, tipo de origen, archivo, estado, conteo de líneas aplicadas/creadas/omitidas). RLS: visible para miembros de la empresa, solo admin puede insertar.
-- **Tabla `bulk_upload_items`**: detalle línea por línea de cada carga (producto, cantidad, costo, acción tomada, nivel de confianza). RLS equivalente a `bulk_uploads`.
-- **Función `apply_bulk_restock(p_company_id, p_source_type, p_source_filename, p_lines)`**: RPC `security invoker` que recibe el arreglo de líneas ya revisadas y confirmadas por el usuario y, en una sola transacción, valida que quien llama sea admin de la empresa (`is_company_admin`), crea productos nuevos o suma stock/actualiza costo de productos existentes con bloqueo de fila (`FOR UPDATE`), registra cada línea en `bulk_upload_items`, y cierra la cabecera en `bulk_uploads` con el resumen. Si cualquier paso falla, toda la operación se revierte (RN-CM-03).
-- **Corrección de seguridad relacionada:** políticas RLS de `INSERT` en `productos` y `ventas` ahora también validan pertenencia a la empresa, no solo el usuario (ver §3, "Row Level Security").
-
-Formato esperado hoy por `p_lines` (arreglo JSON), para quien conecte el frontend:
-```json
-[
-  {
-    "producto_id": "uuid-o-null",
-    "es_nuevo": false,
-    "nombre": "Coca Cola 400ml",
-    "descripcion": null,
-    "categoria": null,
-    "cantidad": 24,
-    "costo_unitario": 1800,
-    "precio": null,
-    "confianza": "alta"
-  }
-]
-```
-
-### 9.3 ⏳ Pendiente (frontend y extracción — no iniciado)
-
-1. **`src/lib/bulkUploadParsers.ts`** — parsers determinísticos de CSV y XLSX en el cliente (sin IA), que transformen el archivo a la misma estructura de línea que espera `apply_bulk_restock`.
-2. **Edge Function `extract-purchase-document`** — recibe PDF/imagen, llama a Gemini **del lado del servidor** (la `GEMINI_API_KEY` nunca debe llegar al frontend, ver §7), devuelve las líneas estructuradas con nivel de confianza. Para PDF con texto seleccionable, extraer el texto primero y pasarlo como texto a la IA (más barato y confiable que usar visión).
-3. **Lógica de emparejamiento automático** en el cliente o en una función de Postgres auxiliar: usar `pg_trgm`/`unaccent` (ya habilitados) para sugerir a qué `producto_id` corresponde cada `nombre` leído, marcando cada línea como coincidencia exacta / probable / sin coincidencia (HU-CM-03).
-4. **`src/components/BulkUpload.tsx`** — pantalla nueva con 3 pasos (Subir → Revisar/Corregir en tabla editable → Confirmar), que arma el `p_lines` final y llama `supabase.rpc('apply_bulk_restock', {...})`. La revisión manual es **obligatoria**, no opcional (RN-CM-02): no debe existir un modo de carga 100% automático.
-5. **Integración de navegación:** nueva entrada `'BulkUpload'` en el tipo `Screen` (`src/types.ts`), nuevo caso en `renderScreen()` de `App.tsx`, botón de acceso en `Products.tsx`, entrada en `Sidebar.tsx` visible solo si `activeMembership?.role === 'admin'`.
-6. **Pantalla de historial** de cargues (lee `bulk_uploads`/`bulk_upload_items`) — puede vivir en Configuración o como vista propia (HU-CM-07).
-7. **Decisión de negocio pendiente de confirmar con el usuario:** si una línea "sin coincidencia" debe poder crear un producto nuevo desde la misma pantalla de revisión (HU-CM-05) — el RPC ya soporta ambos casos (`es_nuevo: true/false`), falta la confirmación de producto para cerrar el criterio de aceptación.
-8. **Conseguir la API key de Gemini** (Google AI Studio) y configurarla como secreto de la Edge Function en Supabase.
-
-### 9.4 Hallazgos generales de la auditoría de Supabase (21 ago 2026, no bloquean el cargue masivo)
-
-Encontrados al revisar el proyecto con el conector de Supabase; se dejan registrados para que el equipo decida cuándo atenderlos, no requieren acción inmediata:
-
-- `pg_trgm` y `unaccent` quedaron instalados en el esquema `public` (mismo patrón que ya tenía `pg_net`); el linter de Supabase sugiere moverlos a un esquema `extensions` dedicado. Cosmético/bajo riesgo.
-- Las funciones `handle_new_user`, `process_pending_invitations` y `get_dashboard_summary` no tienen `search_path` fijo — el linter de seguridad de Supabase lo marca como advertencia (riesgo bajo en este caso, pero es buena práctica fijarlo explícitamente en funciones `security definer`).
-- La protección de "contraseña filtrada" (HaveIBeenPwned) está desactivada en Supabase Auth — se puede activar desde el dashboard sin tocar código.
-- La tabla `cierres_caja` existe en producción con datos (2 filas) pero no estaba documentada en ninguna versión anterior de este manual; alguien del equipo debería confirmar qué pantalla la usa y documentarla.
+Sin verificar en esta actualización: protección de contraseñas filtradas en Supabase Auth y avisos del revisor de Supabase sobre funciones antiguas.
 
 ---
 
 ## 10. Changelog
 
+### Diciembre 2026
+| Módulo | Cambio |
+|---|---|
+| **Privacidad** | Nueva política y términos, casillas de autorización |
+| **Seguridad** | Funciones `create_company` y `find_profile_by_email`; ajuste de claves foráneas |
+| **Sesión** | Cierre por inactividad de 30 minutos |
+| **Navegación** | Menú inferior para celular y tableta |
+| **Formularios** | Validaciones de nombres y teléfonos |
+| **Inventario** | Cargue masivo desde CSV y Excel |
+| **Productos** | Hasta 5 fotos por producto en Storage, una carpeta por empresa |
+| **Catálogo** | Configuración y publicación desde el CRM; sitio público con carrito y pedido por WhatsApp |
+
+> Al escribir esta versión, los cambios de **Productos** y **Catálogo** están aplicados en la base de datos pero sin publicar en `develop`.
+
 ### 21 agosto 2026
 | Módulo | Cambio |
 |---|---|
-| **Base de datos** | Corrección de políticas RLS de INSERT en `productos` y `ventas` (validaban solo usuario, no empresa) |
-| **Base de datos** | Nuevas tablas `bulk_uploads` y `bulk_upload_items`, función `apply_bulk_restock`, columna `productos.sku`, extensiones `pg_trgm`/`unaccent` — base para el Cargue Masivo de Inventario (§9) |
-| **Documentación** | Nuevo documento `historias_usuario_cargue_masivo.md` con épica completa |
-| **Documentación** | Se documenta por primera vez la tabla `cierres_caja`, existente en producción pero no registrada antes |
+| **Base de datos** | Corrección de políticas de `INSERT` en `productos` y `ventas` |
+| **Base de datos** | Tablas `bulk_uploads` y `bulk_upload_items`, función `apply_bulk_restock`, columna `productos.sku`, extensiones `pg_trgm` y `unaccent` |
+| **Documentación** | Historias de usuario del cargue masivo |
 
 ### 28 junio 2026
 | Módulo | Cambio |
 |---|---|
-| **Dashboard** | Filtros Día/Semana/Mes — todos los KPIs y gráficas responden al filtro |
-| **Dashboard** | Listado completo de productos vendidos en el período seleccionado |
-| **Dashboard** | Productividad del Equipo con perfiles reales desde Supabase |
-| **Colaboradores** | Columna "Salario Mensual" editable inline, persistida en `company_members.salario` |
-| **Colaboradores** | KPI "Nómina Total" = suma de todos los salarios del equipo |
-| **Configuración** | Nueva pestaña "Base de Datos" para cargar catálogo en empresa existente |
-| **Empresa** | Selector de sector comercial + opción de productos demo al crear empresa |
-| **POS** | Fix: descuento de stock filtra por `company_id` (fix colisión multi-empresa) |
-| **Global** | Formato moneda COP `$1.250.000` en toda la aplicación |
+| **Dashboard** | Filtros Día/Semana/Mes, listado de productos vendidos y productividad del equipo |
+| **Colaboradores** | Salario mensual editable y nómina total |
+| **Configuración** | Carga de catálogo de demostración en empresas existentes |
+| **Empresa** | Selector de sector y productos de demostración |
+| **POS** | El descuento de stock filtra por empresa |
+| **Global** | Formato de moneda COP |
