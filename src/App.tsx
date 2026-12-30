@@ -32,6 +32,9 @@ import { Session } from '@supabase/supabase-js';
 import { CompanyProvider, useCompany } from './context/CompanyContext';
 import { INDUSTRIES, INITIAL_PRODUCTS_BY_INDUSTRY } from './lib/initialData';
 
+// Sector escrito a mano: no tiene productos de demostración
+const OTHER_INDUSTRY = 'otro';
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -116,8 +119,15 @@ function AppContent({ session }: { session: Session | null }) {
   // Hooks para creación de empresa (DEBEN estar aquí arriba)
   const [newCompanyName, setNewCompanyName] = useState('');
   const [selectedIndustry, setSelectedIndustry] = useState('cafeteria');
+  const [customIndustry, setCustomIndustry] = useState('');
   const [loadDemoProducts, setLoadDemoProducts] = useState(true);
   const [creating, setCreating] = useState(false);
+
+  const isOtherIndustry = selectedIndustry === OTHER_INDUSTRY;
+  const sector = isOtherIndustry
+    ? customIndustry.trim()
+    : INDUSTRIES.find(ind => ind.id === selectedIndustry)?.name ?? '';
+  const canCreateCompany = Boolean(newCompanyName.trim() && sector);
 
   const navigate = (newScreen: Screen, initialTab?: 'profile' | 'taxes' | 'support' | 'database') => {
     setPrevScreen(screen);
@@ -128,17 +138,18 @@ function AppContent({ session }: { session: Session | null }) {
   };
 
   const handleCreateCompany = async () => {
-    if (!newCompanyName || !session?.user) return;
+    if (!canCreateCompany || !session?.user) return;
     setCreating(true);
     try {
       // La base crea la empresa y la membresía de administrador en una sola operación
       const { data: companyData, error: companyError } = await supabase.rpc('create_company', {
         p_nombre: newCompanyName,
+        p_sector: sector,
       });
 
       if (companyError) throw companyError;
 
-      if (loadDemoProducts) {
+      if (loadDemoProducts && !isOtherIndustry) {
         const productsToInsert = INITIAL_PRODUCTS_BY_INDUSTRY[selectedIndustry].map(p => ({
           company_id: companyData.id,
           user_id: session.user.id,
@@ -203,8 +214,9 @@ function AppContent({ session }: { session: Session | null }) {
             </div>
             
             <div className="text-left mt-2">
-              <label className="text-[10px] font-mono text-outline uppercase tracking-widest ml-1">Sector Comercial</label>
+              <label htmlFor="companySector" className="text-[10px] font-mono text-outline uppercase tracking-widest ml-1">Sector Comercial</label>
               <select 
+                id="companySector"
                 value={selectedIndustry}
                 onChange={(e) => setSelectedIndustry(e.target.value)}
                 className="w-full mt-1 px-4 py-3 bg-[#F1F5F9] border-b border-b-[#E2E8F0] focus:border-b-brand-primary rounded-t-md text-sm outline-none transition-all text-brand-navy"
@@ -212,9 +224,26 @@ function AppContent({ session }: { session: Session | null }) {
                 {INDUSTRIES.map(ind => (
                   <option key={ind.id} value={ind.id}>{ind.name}</option>
                 ))}
+                <option value={OTHER_INDUSTRY}>Otro</option>
               </select>
             </div>
 
+            {isOtherIndustry ? (
+            <div className="text-left mt-2">
+              <label htmlFor="customSector" className="text-[10px] font-mono text-outline uppercase tracking-widest ml-1">¿Qué tipo de negocio tienes?</label>
+              <input
+                type="text"
+                id="customSector"
+                value={customIndustry}
+                onChange={(e) => setCustomIndustry(e.target.value)}
+                maxLength={60}
+                required
+                placeholder="Ej: Peluquería, Veterinaria"
+                className="w-full mt-1 px-4 py-3 bg-[#F1F5F9] border-b border-b-[#E2E8F0] focus:border-b-brand-primary rounded-t-md text-sm outline-none transition-all text-brand-navy placeholder:text-outline/50"
+              />
+              <p className="text-xs text-outline mt-2 ml-1">Tu inventario empezará vacío para que agregues tus propios productos.</p>
+            </div>
+            ) : (
             <div className="flex items-center gap-2 mt-4 mb-2 text-left">
               <input 
                 type="checkbox" 
@@ -227,10 +256,11 @@ function AppContent({ session }: { session: Session | null }) {
                 Cargar categorías y productos de demostración
               </label>
             </div>
+            )}
 
             <button 
               onClick={handleCreateCompany}
-              disabled={creating || !newCompanyName}
+              disabled={creating || !canCreateCompany}
               className="w-full bg-gradient-to-r from-brand-primary to-brand-tertiary text-white py-3.5 rounded-md font-medium text-sm hover:opacity-90 transition-all disabled:opacity-50 shadow-lg shadow-brand-primary/20"
             >
               {creating ? 'Creando...' : 'Crear Empresa'}

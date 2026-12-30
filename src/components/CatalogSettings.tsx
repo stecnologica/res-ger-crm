@@ -5,7 +5,6 @@ import { useCompany } from '../context/CompanyContext';
 import { LEGAL_VERSION } from '../legal/content';
 import { IMAGE_ACCEPT, removeProductImage, uploadProductImage, validateImageFile } from '../lib/productImages';
 import {
-  CATALOG_BASE_URL,
   CATALOG_COLORS,
   CATALOG_ROW_COLUMNS,
   CatalogColor,
@@ -18,6 +17,7 @@ import {
   slugify,
   toWhatsappDigits,
 } from '../lib/catalogContract';
+import { CatalogShare } from './CatalogShare';
 
 interface CatalogSettingsProps {
   onBack: () => void;
@@ -224,6 +224,16 @@ export const CatalogSettings: React.FC<CatalogSettingsProps> = ({ onBack, onOpen
       return fail('Para mostrar el catálogo debes confirmar que la información publicada será pública.');
     }
 
+    if (
+      catalog?.published_at &&
+      slug !== catalog.slug &&
+      !window.confirm(
+        `Vas a cambiar la dirección de "${catalog.slug}" a "${slug}". Los códigos QR impresos y los enlaces que ya compartiste dejarán de funcionar. ¿Continuar?`,
+      )
+    ) {
+      return;
+    }
+
     setSaving(true);
     let newLogoUrl: string | null = null;
     let newCoverUrl: string | null = null;
@@ -389,17 +399,12 @@ export const CatalogSettings: React.FC<CatalogSettingsProps> = ({ onBack, onOpen
         {catalog && (
           <div className="flex items-start gap-2 text-xs text-[#434656]">
             <Globe className="w-4 h-4 shrink-0 text-[#003ec7]" />
-            <div>
-              <div className="font-mono font-bold text-[#191b25] break-all">{catalogUrl(catalog.slug)}</div>
-              {!CATALOG_BASE_URL && (
-                <div className="text-[10px] text-[#737688] mt-0.5">
-                  El sitio aún no tiene dirección definida; esta es la ruta que tendrá tu catálogo.
-                </div>
-              )}
-            </div>
+            <div className="font-mono font-bold text-[#191b25] break-all">{catalogUrl(catalog.slug)}</div>
           </div>
         )}
       </section>
+
+      {catalog && <CatalogShare catalog={catalog} />}
 
       {/* Datos del negocio */}
       <section className={cardClass} aria-label="Datos del catálogo">
@@ -497,6 +502,12 @@ export const CatalogSettings: React.FC<CatalogSettingsProps> = ({ onBack, onOpen
               placeholder="pan-de-abril"
               className={`${inputClass} font-mono`}
             />
+            {catalog?.published_at && slug !== catalog.slug && (
+              <p className="flex items-start gap-1 text-[11px] font-semibold text-amber-700 mt-1">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                Si cambias la dirección, los QR impresos y los enlaces compartidos dejarán de funcionar.
+              </p>
+            )}
           </div>
         </div>
 

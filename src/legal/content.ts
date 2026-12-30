@@ -2,8 +2,8 @@
 // el archivo src/legalContent.ts de la landing es una copia de este. Si cambias uno, cambia el otro
 // y sube LEGAL_VERSION. Revisar con un abogado antes de publicar.
 
-export const LEGAL_VERSION = '1.0';
-export const LEGAL_DATE = '11 de diciembre de 2026';
+export const LEGAL_VERSION = '1.1';
+export const LEGAL_DATE = '22 de diciembre de 2026';
 export const LEGAL_CONTACT_EMAIL = 'stecnologicas97@gmail.com';
 export const LEGAL_CONTROLLER = 'Soluciones Tecnológicas SoftDev';
 export const LEGAL_DOMICILE = 'Itagüí, Antioquia, Colombia';
@@ -37,6 +37,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
       'Programa piloto: nombre, teléfono, correo electrónico y tipo de negocio.',
       'Datos del negocio: nombre de la empresa, productos, inventario, precios y costos, ventas (total, descuento, método de pago y notas) y reportes.',
       'Clientes del negocio: nombre, correo, teléfono y dirección, y los datos de contacto que se escriban al vender sin registrar al cliente.',
+      'Catálogo público, si el negocio lo activa: nombre, descripción, logo, portada y WhatsApp del negocio, y nombre, descripción, precio y fotos de los productos que elija. Es información visible para cualquier persona en internet.',
       'Equipo del negocio: nombre, correo, rol y, cuando el administrador lo registra, el salario.',
       'Datos técnicos: registros de acceso y seguridad, como la dirección IP y la fecha y hora de conexión.',
     ],
@@ -47,6 +48,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     items: [
       'Crear y administrar tu cuenta y autenticarte.',
       'Prestar el servicio de CRM y punto de venta: registrar ventas, clientes e inventario y generar reportes.',
+      'Publicar el catálogo o la carta del negocio, cuando este lo activa.',
       'Enviar correos operativos: confirmación de cuenta, recuperación de contraseña e invitaciones.',
       'Contactarte por el programa piloto y dar soporte técnico.',
       'Prevenir fraude y accesos no autorizados, y mejorar la seguridad del servicio.',
@@ -79,6 +81,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
       `Escribe a ${LEGAL_CONTACT_EMAIL} indicando tu nombre, el correo con el que te registraste, qué solicitas y, si aplica, los documentos que lo respalden. Podemos pedirte información adicional para verificar tu identidad.`,
       'Consultas: respondemos en máximo 10 días hábiles, prorrogables por 5 días hábiles más con aviso de los motivos. Reclamos: respondemos en máximo 15 días hábiles, prorrogables por 8 días hábiles más.',
       'Si tus datos los registró un negocio sobre ti (por ejemplo, eres cliente de una tienda que usa RESGER), dirige la solicitud primero a ese negocio, que es su responsable. Nosotros le ayudaremos a atenderla.',
+      'Lo mismo aplica si haces un pedido desde un catálogo público: tus datos van en un mensaje de WhatsApp que tú envías al negocio. La página del catálogo no los guarda ni los envía a SoftDev.',
     ],
   },
   {
@@ -88,7 +91,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     ],
     items: [
       'Supabase: base de datos y autenticación. Los servidores están en Estados Unidos (región AWS us-west-2).',
-      'Resend: envío de correos electrónicos.',
+      'Vercel: alojamiento de la aplicación, la página web y los catálogos públicos. Puede registrar la dirección IP del visitante.',
+      'Google (Gmail): envío de los correos de la cuenta, como la confirmación del registro y la recuperación de contraseña. Recibe tu dirección de correo y el contenido del mensaje.',
       'Google Fonts: tipografías. El navegador se conecta a Google para descargarlas, y Google recibe la dirección IP del visitante.',
     ],
     after: [
@@ -110,7 +114,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     title: '10. Cookies y almacenamiento local',
     paragraphs: [
-      'RESGER guarda en tu navegador la sesión iniciada y tus preferencias (por ejemplo, país e IVA). Son necesarios para que la aplicación funcione. No usamos cookies de publicidad ni de analítica.',
+      'RESGER guarda en tu navegador la sesión iniciada y tus preferencias (por ejemplo, país e IVA). El catálogo público guarda en el navegador del visitante los productos que agrega a su pedido. Son necesarios para que funcionen. No usamos cookies de publicidad ni de analítica.',
     ],
   },
   {
@@ -166,31 +170,45 @@ export const TERMS_SECTIONS: LegalSection[] = [
     ],
   },
   {
-    title: '6. Disponibilidad del servicio',
+    title: '6. Catálogo público',
+    paragraphs: ['El negocio puede publicar un catálogo o una carta en internet. Si lo hace, el negocio:'],
+    items: [
+      'Decide qué productos publica y es responsable de que los precios, las descripciones y la disponibilidad sean correctos y estén actualizados.',
+      'Declara que tiene derecho a usar las fotos, los textos, los logos y las marcas que publica, y autoriza a SoftDev a mostrarlos en el catálogo.',
+      'Es el único vendedor: responde ante sus clientes por los pedidos, los pagos, las entregas, las garantías y las devoluciones, y cumple las normas de protección al consumidor.',
+      'Es responsable de los datos personales que reciba en los pedidos.',
+      'No publica productos ilegales ni contenido engañoso.',
+    ],
+    after: [
+      'SoftDev no participa en la venta ni recibe los pagos, y puede ocultar un catálogo que incumpla estos términos. El negocio puede ocultarlo en cualquier momento.',
+    ],
+  },
+  {
+    title: '7. Disponibilidad del servicio',
     paragraphs: [
       'SoftDev procurará mantener la plataforma disponible, pero no garantiza disponibilidad ininterrumpida debido a mantenimientos, fallas técnicas o servicios de terceros.',
     ],
   },
   {
-    title: '7. Limitación de responsabilidad',
+    title: '8. Limitación de responsabilidad',
     paragraphs: [
       'SoftDev no será responsable por pérdidas indirectas, lucro cesante o interrupciones ocasionadas por terceros, proveedores de nube o eventos fuera de su control razonable.',
     ],
   },
   {
-    title: '8. Suspensión de cuentas',
+    title: '9. Suspensión de cuentas',
     paragraphs: [
       'SoftDev podrá suspender cuentas por incumplimiento de estos términos, uso fraudulento o actividades que comprometan la seguridad.',
     ],
   },
   {
-    title: '9. Terminación',
+    title: '10. Terminación',
     paragraphs: [
       'El usuario podrá cancelar el servicio en cualquier momento y SoftDev podrá terminar la relación por incumplimiento contractual.',
     ],
   },
   {
-    title: '10. Ley aplicable y contacto',
+    title: '11. Ley aplicable y contacto',
     paragraphs: [
       `Estos términos se rigen por las leyes de la República de Colombia. Versión ${LEGAL_VERSION}, vigente desde el ${LEGAL_DATE}. Para cualquier consulta escribe a ${LEGAL_CONTACT_EMAIL}.`,
     ],

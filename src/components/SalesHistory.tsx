@@ -25,7 +25,8 @@ import {
   Truck,
   Phone,
   MapPin,
-  Mail
+  Mail,
+  Download
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { Sale } from '../types';
@@ -34,6 +35,7 @@ import autoTable from 'jspdf-autotable';
 
 import { useCompany } from '../context/CompanyContext';
 import { formatCOP } from '../lib/formatCurrency';
+import { ExportSalesModal } from './ExportSalesModal';
 
 interface SalesHistoryProps { user?: any }
 
@@ -53,6 +55,7 @@ export const SalesHistory: React.FC<SalesHistoryProps> = () => {
   const [selectedClosure, setSelectedClosure] = useState<any>(null);
   const [showClosureDetailModal, setShowClosureDetailModal] = useState(false);
   const [closureSales, setClosureSales] = useState<any[]>([]);
+  const [showExportModal, setShowExportModal] = useState(false);
   const [dateFilter, setDateFilter] = useState<'today' | 'all'>('today');
   const [searchQuery, setSearchQuery] = useState('');
   const [discountFilter, setDiscountFilter] = useState<'all' | 'discounted' | 'flat'>('all');
@@ -71,7 +74,7 @@ export const SalesHistory: React.FC<SalesHistoryProps> = () => {
     if (activeCompany) {
       fetchClosures();
     }
-  }, [activeCompany]);
+  }, [activeCompany, dateFilter]);
 
   const fetchClosures = async () => {
     if (!activeCompany) return;
@@ -509,7 +512,7 @@ export const SalesHistory: React.FC<SalesHistoryProps> = () => {
           <h2 className="text-3xl font-black text-[#091426] tracking-tight">Historial de Ventas</h2>
           <p className="text-slate-500 font-medium mt-1">Revisa y gestiona todas las transacciones históricas y facturación.</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <div className="bg-slate-200/50 p-1 rounded-xl flex">
             <button 
               onClick={() => { setDateFilter('today'); setCurrentPage(1); }}
@@ -524,6 +527,15 @@ export const SalesHistory: React.FC<SalesHistoryProps> = () => {
               Todas
             </button>
           </div>
+          {activeMembership?.role === 'admin' && (
+            <button
+              onClick={() => setShowExportModal(true)}
+              className="px-6 py-3 bg-white border border-brand-primary text-brand-primary rounded-xl font-black text-xs uppercase tracking-widest hover:bg-brand-primary/5 transition-all flex items-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              Exportar
+            </button>
+          )}
           <button 
             onClick={prepareClosure}
             className="px-6 py-3 bg-gradient-to-r from-brand-primary to-brand-tertiary text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2"
@@ -746,6 +758,10 @@ export const SalesHistory: React.FC<SalesHistoryProps> = () => {
         </div>
       </div>
     </div>
+
+      {showExportModal && activeCompany && (
+        <ExportSalesModal company={activeCompany} onClose={() => setShowExportModal(false)} />
+      )}
 
       {/* Sale Detail Modal */}
       {showDetailModal && selectedSale && (

@@ -56,14 +56,20 @@ export const UserManagement: React.FC<UserManagementProps> = ({ session }) => {
 
   const isAdmin = activeMembership?.role === 'admin';
 
-  const saveSalary = async (memberId: string, userId: string, value: number) => {
+  const saveSalary = async (memberId: string, value: number) => {
+    if (!activeCompany) return;
+    if (!Number.isFinite(value) || value < 0) {
+      alert('Escribe un salario válido.');
+      return;
+    }
     setSavingSalary(true);
     const { error } = await supabase
-      .from('company_members')
-      .update({ salario: value })
-      .eq('id', memberId);
+      .from('member_salaries')
+      .upsert({ member_id: memberId, company_id: activeCompany.id, salario: value });
 
-    if (!error) {
+    if (error) {
+      alert('No se pudo guardar el salario. Inténtalo de nuevo.');
+    } else {
       setMembers(prev => prev.map(m => m.id === memberId ? { ...m, salario: value } : m));
     }
     setEditingSalary(null);
@@ -87,10 +93,9 @@ export const UserManagement: React.FC<UserManagementProps> = ({ session }) => {
     if (!activeCompany) return;
     setLoading(true);
 
-    // Fetch members with salario
     const { data: membersData, error: membersError } = await supabase
       .from('company_members')
-      .select('id, role, created_at, user_id, salario')
+      .select('id, role, created_at, user_id')
       .eq('company_id', activeCompany.id);
 
     if (membersError || !membersData || membersData.length === 0) {
@@ -105,6 +110,13 @@ export const UserManagement: React.FC<UserManagementProps> = ({ session }) => {
       .from('profiles')
       .select('id, email, full_name')
       .in('id', userIds);
+
+    // Los salarios están en una tabla que la base solo entrega al administrador
+    const { data: salariesData } = await supabase
+      .from('member_salaries')
+      .select('member_id, salario')
+      .eq('company_id', activeCompany.id);
+    const salaryByMember = new Map((salariesData || []).map((s) => [s.member_id, Number(s.salario)]));
 
     // Fetch sales per user in this company
     const { data: salesData } = await supabase
@@ -121,7 +133,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ session }) => {
     const merged: MemberWithSales[] = membersData.map((member) => ({
       ...member,
       role: member.role as 'admin' | 'employee',
-      salario: Number(member.salario || 0),
+      salario: salaryByMember.get(member.id) || 0,
       profile: profilesData?.find((p) => p.id === member.user_id) || {
         id: member.user_id,
         email: 'desconocido@resger.com',
@@ -445,14 +457,14 @@ export const UserManagement: React.FC<UserManagementProps> = ({ session }) => {
                                   value={salaryInput}
                                   onChange={(e) => setSalaryInput(e.target.value)}
                                   onKeyDown={(e) => {
-                                    if (e.key === 'Enter') saveSalary(member.id, member.user_id, Number(salaryInput));
+                                    if (e.key === 'Enter') saveSalary(member.id, Number(salaryInput));
                                     if (e.key === 'Escape') { setEditingSalary(null); setSalaryInput(''); }
                                   }}
                                   className="w-28 text-right text-xs font-bold border border-indigo-300 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-indigo-200"
                                   placeholder="0"
                                 />
                                 <button
-                                  onClick={() => saveSalary(member.id, member.user_id, Number(salaryInput))}
+                                  onClick={() => saveSalary(member.id, Number(salaryInput))}
                                   disabled={savingSalary}
                                   className="text-[9px] bg-indigo-600 text-white px-2 py-1 rounded-md font-bold hover:bg-indigo-700 transition-colors disabled:opacity-60 flex items-center gap-1"
                                 >

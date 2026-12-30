@@ -7,6 +7,8 @@ import { formatCOP } from '../lib/formatCurrency';
 import { filterProductName, isValidProductName, VALIDATION_MESSAGES } from '../lib/validation';
 import { removeProductImage, uploadProductImage } from '../lib/productImages';
 import { ProductPhoto, ProductPhotos } from './ProductPhotos';
+import { ExportButton } from './ExportButton';
+import { exportProducts } from '../lib/exportData';
 
 interface ProductsProps {
   onAddProduct?: () => void;
@@ -287,6 +289,7 @@ export const Products: React.FC<ProductsProps> = ({ user, onBulkUpload, onOpenCa
             <p className="text-xs text-[#434656] mt-0.5">Controla existencias, precios de venta, costos y alertas críticas de reposición.</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {isAdmin && activeCompany && <ExportButton onExport={() => exportProducts(activeCompany)} />}
             {isAdmin && (
               <button
                 onClick={onOpenCatalog}
