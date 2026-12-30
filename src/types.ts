@@ -11,6 +11,8 @@ export interface NavItem {
 export interface Company {
   id: string;
   nombre: string;
+  /** Sector comercial; vacío en empresas creadas antes de guardarlo */
+  sector?: string | null;
   owner_id: string;
   created_at: string;
 }

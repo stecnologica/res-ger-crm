@@ -135,7 +135,7 @@ Un componente `Spinner`, un `notify()` en lugar de 41 `alert()` y un traductor �
 | Orden | Problema | Corrección |
 |---|---|---|
 | 1 | Cualquiera puede hacerse admin de otra empresa; cruces entre empresas; borrados en cascada. | [propuesta 01](sql/propuesta_01_seguridad_rls.sql) + cambios en `App.tsx` y `UserManagement.tsx`. |
-| 2 | `bright-responder` sin verificar firma. | Ver abajo. |
+| 2 | `bright-responder` sin verificar firma. | **Se retira** en lugar de corregirla (26 dic 2026): ver README, sección 9. |
 | 3 | Precio y total decididos por el navegador. | [propuesta 02](sql/propuesta_02_integridad.sql) (`create_sale`). **Con la propuesta actual no basta:** la RPC es `security invoker` y el insert directo sigue permitido, así que se puede saltar. Hay que pasarla a `security definer` (validando la membresía y que el cliente sea de la empresa) y solo entonces retirar el insert directo en `ventas`/`venta_items`. Retirarlo antes rompería la RPC. |
 | 4 | Todos los empleados leen los salarios. | Tabla aparte con política solo-admin. No está en las propuestas SQL. |
 | 5 | 14 vulnerabilidades en dependencias. | Quitar las sin uso, luego `npm audit fix` y probar. |
@@ -144,18 +144,6 @@ Un componente `Spinner`, un `notify()` en lugar de 41 `alert()` y un traductor �
 | 8 | Texto del buscador dentro de `.or()`. | `query.replace(/[,()%\\]/g, ' ').trim()` |
 | 9 | Contraseña mínima de 6 en el cliente; protección de filtradas desactivada. | Subir el mínimo en Supabase Auth y activar la protección. |
 | 10 | Roles controlados solo en pantalla. | Toda regla debe estar en RLS o RPC. |
-
-```ts
-// bright-responder: rechazar llamadas no firmadas
-import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
-
-const secret = Deno.env.get("SEND_EMAIL_HOOK_SECRET")!.replace("v1,whsec_", "");
-const raw = await req.text();
-const payload = new Webhook(secret).verify(raw, Object.fromEntries(req.headers));
-// Si la firma no es válida, verify lanza error -> responder 401.
-// No registrar el payload; escapar todo valor insertado en el HTML; quitar CORS "*".
-```
-El secreto se genera al configurar el *Send Email Hook* en Supabase Auth.
 
 ---
 

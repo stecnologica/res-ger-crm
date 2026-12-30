@@ -93,8 +93,13 @@ export const CATALOG_ROW_COLUMNS =
 // Misma lista que la restricción `catalogs_slug_reserved` de la base.
 const RESERVED_SLUGS = ['admin', 'api', 'app', 'www', 'login', 'static', 'assets', 'public', 'catalogo', 'carta', 'resger', 'crm', 'demo', 'test'];
 
-/** Dirección base donde se publica el sitio del catálogo; vacía hasta que exista (fase 3). */
-export const CATALOG_BASE_URL: string = ((import.meta.env.VITE_CATALOG_BASE_URL as string | undefined) || '').replace(/\/+$/, '');
+/**
+ * Dirección base del sitio del catálogo. Va dentro de los QR impresos: si se cambia,
+ * la anterior debe seguir activa y redirigir a la nueva.
+ */
+const CATALOG_BASE_URL: string = (
+  (import.meta.env.VITE_CATALOG_BASE_URL as string | undefined) || 'https://catalogo-resger.vercel.app'
+).replace(/\/+$/, '');
 
 /** "Pan de Abril" → "pan-de-abril" */
 export const slugify = (text: string): string =>
@@ -128,4 +133,4 @@ export const toWhatsappDigits = (input: string): string | null => {
 export const fromWhatsappDigits = (stored: string | null): string =>
   stored ? stored.replace(/^57/, '') : '';
 
-export const catalogUrl = (slug: string): string => (CATALOG_BASE_URL ? `${CATALOG_BASE_URL}/${slug}` : `/${slug}`);
+export const catalogUrl = (slug: string): string => `${CATALOG_BASE_URL}/${slug}`;

@@ -5,6 +5,8 @@ import { Client } from '../types';
 import { useCompany } from '../context/CompanyContext';
 import { formatCOP } from '../lib/formatCurrency';
 import { ConsentCheckbox } from './ConsentCheckbox';
+import { ExportButton } from './ExportButton';
+import { exportClients } from '../lib/exportData';
 import {
   filterPersonName,
   filterPhone,
@@ -24,7 +26,8 @@ interface ClientWithMetrics extends Client {
 }
 
 export const Clients: React.FC<ClientsProps> = ({ user }) => {
-  const { activeCompany } = useCompany();
+  const { activeCompany, activeMembership } = useCompany();
+  const isAdmin = activeMembership?.role === 'admin';
   const [clients, setClients] = useState<Client[]>([]);
   const [sales, setSales] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -233,13 +236,16 @@ export const Clients: React.FC<ClientsProps> = ({ user }) => {
             <h1 className="font-display text-2xl font-black text-[#191b25] tracking-tight">Cartera de Clientes</h1>
             <p className="text-xs text-[#434656] mt-0.5">Administra tu base de datos y analiza el valor y lealtad de tus compradores.</p>
           </div>
-          <button
-            onClick={handleOpenAdd}
-            className="bg-[#003ec7] hover:bg-[#0052ff] text-white px-4 py-2.5 rounded-lg font-display text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-sm">person_add</span>
-            Registrar Cliente
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {isAdmin && activeCompany && <ExportButton onExport={() => exportClients(activeCompany)} />}
+            <button
+              onClick={handleOpenAdd}
+              className="bg-[#003ec7] hover:bg-[#0052ff] text-white px-4 py-2.5 rounded-lg font-display text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">person_add</span>
+              Registrar Cliente
+            </button>
+          </div>
         </div>
 
         {/* Search */}

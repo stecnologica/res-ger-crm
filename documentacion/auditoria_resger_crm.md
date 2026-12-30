@@ -36,6 +36,8 @@ En Postgres las políticas permisivas se suman con **OR**: la más laxa gana.
 `ventas.cliente_id` y `venta_items.producto_id` son `ON DELETE CASCADE`. El botón "eliminar cliente" (`Clients.tsx:131`) **borra todas sus ventas**; eliminar un producto borra sus líneas en ventas pasadas. La confirmación en pantalla no lo advierte.
 
 ### C4. Edge Function `bright-responder` abierta
+> **Actualización 26 dic 2026:** se decidió retirar esta función en lugar de corregirla. Pasos para borrarla de Supabase: README, sección 9.
+
 Es el hook de correo de Auth, publicada con `verify_jwt = false` y **sin verificar la firma del webhook**.
 - Cualquiera puede llamarla para enviar un correo con la marca RESGER.
 - `token_hash`, `email_action_type` y `redirect_to` vienen del llamante; los dos primeros se insertan **sin escapar** en el HTML (inyección de contenido → phishing).
